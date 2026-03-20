@@ -931,6 +931,55 @@ max-width: 100%;
 }
 }
 
+.server-info-panel {
+position: absolute;
+top: 12px;
+right: 12px;
+z-index: 10;
+display: flex;
+flex-direction: column;
+gap: 6px;
+padding: 12px 16px;
+background: rgba(255, 255, 255, 0.95);
+backdrop-filter: blur(12px);
+border-radius: 16px;
+font-size: 0.85rem;
+font-weight: 500;
+color: var(--text);
+pointer-events: none;
+box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.server-status-row {
+display: flex;
+align-items: center;
+gap: 8px;
+}
+
+.server-leader-row {
+display: flex;
+align-items: center;
+gap: 6px;
+color: var(--primary);
+font-weight: 600;
+}
+
+.leader-icon {
+font-size: 18px !important;
+}
+
+.server-nodes-row {
+display: flex;
+align-items: center;
+gap: 6px;
+font-size: 0.8rem;
+color: var(--text-muted);
+}
+
+.nodes-label {
+font-weight: 600;
+}
+
 .connection-status {
 position: absolute;
 top: 12px;

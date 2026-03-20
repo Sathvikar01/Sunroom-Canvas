@@ -213,9 +213,19 @@
 
 <section class="canvas-panel" id="canvasPanel" hidden>
 <div class="canvas-grid" id="canvasGrid"></div>
-<div class="connection-status" id="connectionStatus">
+<div class="server-info-panel" id="serverInfoPanel">
+<div class="server-status-row">
 <span class="status-dot" id="statusDot"></span>
 <span id="statusText">Connecting...</span>
+</div>
+<div class="server-leader-row" id="leaderRow" hidden>
+<span class="material-symbols-outlined leader-icon">dns</span>
+<span id="leaderText"></span>
+</div>
+<div class="server-nodes-row" id="nodesRow" hidden>
+<span class="nodes-label">Replicas:</span>
+<span id="nodesText"></span>
+</div>
 </div>
 <div class="canvas-viewport" id="canvasViewport">
 <div class="canvas-stage" id="canvasStage">
@@ -416,31 +426,73 @@ strokeWidth: 3,
 clientId: 'client-' + Math.random().toString(36).substr(2, 9),
 ws: null,
 connected: false,
-strokes: []
+strokes: [],
+leaderUrl: null,
+replicas: []
 };
 
 const WS_URL = 'ws://localhost:8080';
+const GATEWAY_URL = 'http://localhost:8080';
+
+async function fetchServerInfo() {
+try {
+const response = await fetch(GATEWAY_URL + '/health');
+const data = await response.json();
+state.leaderUrl = data.leaderUrl;
+updateServerInfo(data);
+} catch (e) {
+console.error('Failed to fetch server info:', e);
+}
+}
+
+function updateServerInfo(data) {
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+const leaderRow = document.getElementById('leaderRow');
+const leaderText = document.getElementById('leaderText');
+const nodesRow = document.getElementById('nodesRow');
+const nodesText = document.getElementById('nodesText');
+
+if (statusDot) statusDot.classList.add('connected');
+if (statusText) statusText.textContent = 'Connected';
+
+if (data.leaderUrl && leaderRow && leaderText) {
+leaderRow.hidden = false;
+const leaderName = data.leaderUrl.replace('http://localhost:', 'Replica ');
+leaderText.textContent = 'Leader: ' + leaderName;
+}
+
+if (nodesRow && nodesText) {
+nodesRow.hidden = false;
+nodesText.textContent = '3 nodes (RAFT cluster)';
+}
+}
 
 function connectWebSocket() {
 const statusDot = document.getElementById('statusDot');
 const statusText = document.getElementById('statusText');
+const leaderRow = document.getElementById('leaderRow');
+const nodesRow = document.getElementById('nodesRow');
+
 try {
 state.ws = new WebSocket(WS_URL);
 state.ws.onopen = () => {
 state.connected = true;
 showToast('Connected to collaboration server');
-if (statusDot) statusDot.classList.add('connected');
-if (statusText) statusText.textContent = 'Connected';
+fetchServerInfo();
 };
 state.ws.onclose = () => {
 state.connected = false;
 showToast('Disconnected from server. Reconnecting...');
 if (statusDot) statusDot.classList.remove('connected');
 if (statusText) statusText.textContent = 'Disconnected';
+if (leaderRow) leaderRow.hidden = true;
+if (nodesRow) nodesRow.hidden = true;
 setTimeout(connectWebSocket, 3000);
 };
 state.ws.onerror = (err) => {
 console.error('WebSocket error:', err);
+if (statusDot) statusDot.classList.remove('connected');
 if (statusText) statusText.textContent = 'Connection error';
 };
 state.ws.onmessage = (event) => {
@@ -1106,7 +1158,7 @@ canvasViewport.style.cursor = state.tool === "hand" ? "grab" : (state.tool === "
 canvasViewport.addEventListener("wheel", (e) => {
 if (state.screen !== "canvas") return;
 e.preventDefault();
-const zoomIntensity = 0.05;
+const zoomIntensity = 0.02;
 const delta = e.deltaY > 0 ? (1 - zoomIntensity) : (1 + zoomIntensity);
 const newZoom = Math.max(0.25, Math.min(4, state.zoom * delta));
 
