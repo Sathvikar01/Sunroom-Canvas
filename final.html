@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sunroom Canvas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@200..700,0..1" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23e19b53'/%3E%3Cpath d='M18 34c0-10 7-16 16-16 8 0 13 4 15 10h-9c-1-2-3-3-6-3-5 0-8 4-8 9 0 6 3 10 9 10 3 0 6-1 8-3l5 6c-4 3-8 5-14 5-10 0-16-7-16-18Z' fill='%23fff7ef'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./final.css">
+</head>
+<body>
+<div class="app-shell">
+<header class="topbar glass-pill">
+<div class="brand-group">
+<div class="brand">Sunroom Canvas</div>
+<nav class="topnav">
+<a href="#" class="is-active" data-view="dashboard">Dashboard</a>
+<a href="#" data-view="templates">Templates</a>
+<a href="#" data-view="archives">Archives</a>
+</nav>
+</div>
+
+<div class="topbar-actions topbar-actions-dashboard" id="dashboardTopbarActions">
+<button class="button button-primary" id="newBoardButton" type="button">+ New Board</button>
+<button class="icon-button" id="settingsButton" type="button" aria-label="Settings">
+<span class="material-symbols-outlined">settings</span>
+</button>
+<button class="icon-button" id="helpButton" type="button" aria-label="Help">
+<span class="material-symbols-outlined">help</span>
+</button>
+<div class="avatar avatar-photo">
+<img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=120&q=80" alt="User profile">
+</div>
+</div>
+<div class="topbar-actions topbar-actions-canvas" id="canvasTopbarActions" hidden>
+<div class="stacked-avatars topbar-presence">
+<div class="avatar avatar-photo">
+<img src="https://lh3.googleusercontent.com/aida-public/AB6AXuB0i7O5g6_1AVWj0Fi0YYktlAgdiMs_yVOgMNYe3wZPPiDLhLHkrya49j1T3RnEHBEubqMWAZs70my_inZMgaPVt0Z-Hf0gCqMttLcJdS6pyB_9jDw00vtM5i0czwmBthiGyShJKMIEQ9ipnqpsoUjROOYrJe6bHIzXQzbtsSzL6KSQV4MPMdKTTJphkDtKgtsyUqy0KQUplc7QyguRSX8emBKNKWEcB9KQzXbgG0WVNhVOtdfxqfzir9syMjLVhLvxQTLZ03v7BIeB" alt="Team member">
+</div>
+<div class="avatar avatar-photo">
+<img src="https://lh3.googleusercontent.com/aida-public/AB6AXuC9dl0-UQ3b54pHgcpKki76k1xkZjSjrugB_qzxk2lSv4bFXfmtjwOEB8eJdfWMPJkmv1ChOOL7968T_OyXvXJ1N7kYnWCtlQ8OisKjg-yqFRNN2rv6P2bHSxEN_ddkl-9mWWwUXLYEfRCBXOgyo7vQUQv1nAu6j9ABuMlNUtjlZCCAHwRJOGyzBPBjMKz5JHcxa0Mev204p9LFgdSN6SZQ3R12dIGj1TXMuTd23D6wZV2fLf7e60HxlgxvQ0WNlgPjwmsYLzdtK___" alt="Team member">
+</div>
+<div class="avatar avatar-more">+2</div>
+</div>
+<button class="button button-primary" id="openShareButton" type="button">Share</button>
+<button class="icon-button" id="canvasSettingsButton" type="button" aria-label="Settings">
+<span class="material-symbols-outlined">settings</span>
+</button>
+<button class="icon-button" id="canvasHelpButton" type="button" aria-label="Help">
+<span class="material-symbols-outlined">help</span>
+</button>
+</div>
+</header>
+
+<aside class="toolbar glass-pill" id="toolbar">
+<button class="tool-button" data-tool="select" data-label="Select" type="button">
+<span class="material-symbols-outlined">near_me</span>
+<span>Select</span>
+</button>
+<button class="tool-button is-active" data-tool="draw" data-label="Draw" type="button">
+<span class="material-symbols-outlined">draw</span>
+<span>Draw</span>
+</button>
+<button class="tool-button" data-tool="note" data-label="Note" type="button">
+<span class="material-symbols-outlined">description</span>
+<span>Note</span>
+</button>
+<div class="shape-submenu" id="shapeSubmenu" hidden>
+<button class="tool-button shape-submenu-btn" data-tool="shape" data-shape="rectangle" data-label="Rectangle" type="button">
+<span class="material-symbols-outlined">rectangle</span>
+<span>Rectangle</span>
+</button>
+<button class="tool-button shape-submenu-btn" data-tool="shape" data-shape="circle" data-label="Circle" type="button">
+<span class="material-symbols-outlined">circle</span>
+<span>Circle</span>
+</button>
+<button class="tool-button shape-submenu-btn" data-tool="shape" data-shape="arrow" data-label="Arrow" type="button">
+<span class="material-symbols-outlined">arrow_right_alt</span>
+<span>Arrow</span>
+</button>
+<button class="tool-button shape-submenu-btn" data-tool="shape" data-shape="line" data-label="Line" type="button">
+<span class="material-symbols-outlined">horizontal_rule</span>
+<span>Line</span>
+</button>
+</div>
+<button class="tool-button" data-tool="shape" data-label="Shape" type="button" id="shapeToolButton">
+<span class="material-symbols-outlined">category</span>
+<span>Shape</span>
+</button>
+<button class="tool-button" data-tool="image" data-label="Image" type="button">
+<span class="material-symbols-outlined">image</span>
+<span>Image</span>
+</button>
+<button class="tool-button" data-tool="text" data-label="Text" type="button">
+<span class="material-symbols-outlined">title</span>
+<span>Text</span>
+</button>
+<button class="tool-button" data-tool="hand" data-label="Hand" type="button" id="handToolButton">
+<span class="material-symbols-outlined">pan_tool</span>
+<span>Hand</span>
+</button>
+</aside>
+
+<main class="workspace">
+<section class="dashboard-panel" id="dashboardPanel">
+<div class="dashboard-header">
+<div class="dashboard-copy">
+<h1 id="heroTitle">Your Sunroom Canvas</h1>
+<p class="hero-copy" id="heroCopy">Organize your creative sparks, collaborative sketches, and digital memories in one warm space.</p>
+</div>
+<label class="search-pill dashboard-search" for="boardSearchInput">
+<span class="material-symbols-outlined">search</span>
+<input id="boardSearchInput" type="text" placeholder="Search boards...">
+</label>
+</div>
+
+<div class="dashboard-grid">
+<article class="surface-card collaborative-card">
+<div>
+<h2>Recently Collaborative</h2>
+<p>Jump back into the brainstorming session with the Brand Team.</p>
+</div>
+<div class="stacked-avatars">
+<div class="avatar avatar-photo">
+<img src="https://lh3.googleusercontent.com/aida-public/AB6AXuAPp28X9qSz8V0gcEV17eHdTKqo5lRU0VZvh2amQv4trFQbSuXDpgDkoFuz7ulcpGVv8Zz78ooOPKWt2lQj6wtNdTo0gZlr9jaRAZnlGwdrWLBqZKIkZSMV-U-FSNww4kACOpABYtc8MLmpMrawYM8gWGgOL8vFyOqCOkmeQZyS02V5M0XYF9LjDtBRrCpFIw0YG4GWk6tEPQimvj-cuW1AJiCg77GiZ69uTWL4mrSqeCWSpn4i-yPWI6Crt9_qLXydJG7tJjPUuyT3" alt="Team member">
+</div>
+<div class="avatar avatar-photo">
+<img src="https://lh3.googleusercontent.com/aida-public/AB6AXuCpEgObsk8UnJ51Srk0geXYTtAi-SlQ2CYSp6lG-BhVYRDHScoccAl2IXwoMQK0bsZ5El1RhFeXhVSqPHAtDpVNV_eynAfbMmolygKRYqR6NIo6yBEmAaD78-TvTS5NzgZGrUNUBXC5Ds0fZt4gC_iCcvaL_4gKWX9zsWVSPwNtZ7lh5Kdq6xrcMKu9VEemytbwP3NySHySe0lpBkXac-XzbVT64CyUNyFphNxZB7MerNoL6ZqoHn0rbGfhkaURMNzgbqHTLoLN7E0-" alt="Team member">
+</div>
+<div class="avatar avatar-more">+4</div>
+</div>
+<button class="button button-tertiary-solid" id="resumeSessionButton" type="button">Resume Session</button>
+</article>
+
+<article class="surface-card templates-card">
+<h2>New Template</h2>
+<p>Start fresh with our "Mind Map Garden" layout.</p>
+<div class="template-miniature">
+<span></span>
+<span></span>
+<span></span>
+</div>
+<button class="button button-outline card-button" id="exploreTemplatesButton" type="button">Explore Gallery</button>
+</article>
+</div>
+
+<section class="boards-section">
+<div class="section-heading">
+<div>
+<h2 id="boardHeading">Saved Boards</h2>
+<p class="section-copy" id="boardMeta">Showing active boards</p>
+</div>
+<div class="view-toggle">
+<button class="icon-button is-soft" id="gridViewButton" type="button" aria-label="Grid view">
+<span class="material-symbols-outlined">grid_view</span>
+</button>
+<button class="icon-button" id="listViewButton" type="button" aria-label="List view">
+<span class="material-symbols-outlined">view_list</span>
+</button>
+</div>
+</div>
+
+<div class="boards-grid" id="boardsGrid">
+<button class="board-card is-active" data-board-title="Q4 Product Roadmap" data-description="Edited 2 hours ago" data-collection="active" type="button">
+<div class="board-preview"><img src="https://lh3.googleusercontent.com/aida-public/AB6AXuANUR0yfb3FWuHK7XVOxkHVwFNgtzGGq3Q4qPIfr82dHKPQbuZmZLyPOe_uV1xh1KqcUSTQG9JKbBYzokjJ4IPifJ3x_HmMmeov1J3fr1Z2uOSdEvQhF5PCH0ucbNXY5oyKiDURtrhyLObKQlL6FvtOUNOiTXaGDG97POEwsTuFFtADakxfiCW_wJ_OOGDut9GNGq6L-bWeLLOtZEg1yHFd1zzkxYXKX1Mv4e4iRQCbOg_eENg5ZmXPizbsvnlorl92snQJZe7UNMDv" alt="Q4 Product Roadmap preview"></div>
+<h3>Q4 Product Roadmap</h3>
+<p>Edited 2 hours ago</p>
+</button>
+<button class="board-card" data-board-title="Kitchen Renovation" data-description="Edited yesterday" data-collection="active" type="button">
+<div class="board-preview"><img src="https://lh3.googleusercontent.com/aida-public/AB6AXuB88RZhTixVVS3hLFZotbJIvLuOGe3zGHX8WL-vL9WJhLS0eQgUhYDb6m4FUUpVWxQQVscdai5FWrlnXas1dDlx9aqrJPdzxX_3wbbWKIspVhxZoNRBsWvGOhVtjwWlQ0U9UeMDFO70RaHrpVCVOKA9a_Wis1Vh8ee4870FY1TLbn4S8TxZqFbHdFBVBEMXInYhY2zkRWVzJ9kaKftMU56Hu_pzGv9whn-_N2EvKL1xVbWAgWtHnNNkOLW8AEZ-5DMLEPWx7-m5H_75" alt="Kitchen Renovation preview"></div>
+<h3>Kitchen Renovation</h3>
+<p>Edited yesterday</p>
+</button>
+<button class="board-card" data-board-title="Branding Moodboard" data-description="Edited 3 days ago" data-collection="active" type="button">
+<div class="board-preview"><img src="https://lh3.googleusercontent.com/aida-public/AB6AXuCPBeHytPPtPXEtHb5-pP8I4YH0A2S6HypG6BnqkOp2Yjkst7zlApO4YWv3n_NYqsXjRZ9645hmGYkCudZ33cqq_nxHkMTy2QjK--p-rFOwm88BpLTUIc4X23GlkUjoMNeD_B2heovAs8cmLFSgYp7EnG3ycoS5E3xWN6nmk25xrzVZ0RUQMiazLFy_ZLvqhr61laRrSHKwMRpCPpVWzNubKbBtbdtr-ArRi3I4-mGG68OW7OtgP7X8P-MSFMv-xTSBWhFn04nIsfO5" alt="Branding Moodboard preview"></div>
+<h3>Branding Moodboard</h3>
+<p>Edited 3 days ago</p>
+</button>
+<button class="board-card" data-board-title="Landing Page V2" data-description="Edited Oct 24, 2023" data-collection="active" type="button">
+<div class="board-preview"><img src="https://lh3.googleusercontent.com/aida-public/AB6AXuDkaG-9tGZUU543ONa0u6f3w52U843IXBzFWT9t0NZms2qdmIpWvnnCZqJniIBd1EQSauTShfZ6PsBPE0_F2hbDxo0LO4rLYaTbMe8xY9zXWQpAVAbKj7yecSo1zMK7KoyM1-VrftpdbvxD_Gdv5kJOnQblZq5kEnUY1hT9xanvwfdmluwr4lMu1kCL5g-WMG0wQRxgRgsjsvBfrapSPQ9_c8lxFpFCnbxb_l_Rosev1Xh9iGDF1-NtIZjhk3x0SBnqvnQPo8Was5nD" alt="Landing Page V2 preview"></div>
+<h3>Landing Page V2</h3>
+<p>Edited Oct 24, 2023</p>
+</button>
+<button class="board-card" data-board-title="Weekend Art Journal" data-description="Edited Oct 12, 2023" data-collection="active" type="button">
+<div class="board-preview"><img src="https://lh3.googleusercontent.com/aida-public/AB6AXuDLPR-5sp758aWaYp4lWulewyHAsLe6A_yXhekiFLpsNVJkbbrtMoSXhXPlysjw2R1Z0rclSuwH_Ldzd6iRUlzZrMZkHwy6Z7bXvKZsPC_ovhmClI0S284nPI5WMTE-XRdPNAmLImeb3TEDsSU2AniZZh94kvUxK-fT2QiZ90nlJIoobxzIRXw1va-yRjjwjMrN7JhLxzKgl7MhyhCKCGYqu6j_nSv5NKNGikKb-2o2P7d-pRIJ7j8vKMaJfWIniFXc_DkSUS1oI-4d" alt="Weekend Art Journal preview"></div>
+<h3>Weekend Art Journal</h3>
+<p>Edited Oct 12, 2023</p>
+</button>
+<button class="board-card" data-board-title="Archive Concepts" data-description="Archived on Mar 10" data-collection="archived" type="button">
+<div class="board-preview"><img src="https://lh3.googleusercontent.com/aida-public/AB6AXuCPBeHytPPtPXEtHb5-pP8I4YH0A2S6HypG6BnqkOp2Yjkst7zlApO4YWv3n_NYqsXjRZ9645hmGYkCudZ33cqq_nxHkMTy2QjK--p-rFOwm88BpLTUIc4X23GlkUjoMNeD_B2heovAs8cmLFSgYp7EnG3ycoS5E3xWN6nmk25xrzVZ0RUQMiazLFy_ZLvqhr61laRrSHKwMRpCPpVWzNubKbBtbdtr-ArRi3I4-mGG68OW7OtgP7X8P-MSFMv-xTSBWhFn04nIsfO5" alt="Archive Concepts preview"></div>
+<h3>Archive Concepts</h3>
+<p>Archived on Mar 10</p>
+</button>
+<button class="board-card" data-board-title="Wireframe Vault" data-description="Archived product wireframes" data-collection="archived" type="button">
+<div class="board-preview"><img src="https://lh3.googleusercontent.com/aida-public/AB6AXuDkaG-9tGZUU543ONa0u6f3w52U843IXBzFWT9t0NZms2qdmIpWvnnCZqJniIBd1EQSauTShfZ6PsBPE0_F2hbDxo0LO4rLYaTbMe8xY9zXWQpAVAbKj7yecSo1zMK7KoyM1-VrftpdbvxD_Gdv5kJOnQblZq5kEnUY1hT9xanvwfdmluwr4lMu1kCL5g-WMG0wQRxgRgsjsvBfrapSPQ9_c8lxFpFCnbxb_l_Rosev1Xh9iGDF1-NtIZjhk3x0SBnqvnQPo8Was5nD" alt="Wireframe Vault preview"></div>
+<h3>Wireframe Vault</h3>
+<p>Archived on Feb 02</p>
+</button>
+<button class="board-card board-card-create" id="createBoardCard" type="button">
+<div class="create-icon">
+<span class="material-symbols-outlined">add</span>
+</div>
+<h3>Create New Board</h3>
+<p>Start from scratch</p>
+</button>
+</div>
+<p class="empty-state" id="boardEmptyState" hidden>No boards match your current search.</p>
+</section>
+</section>
+
+<section class="canvas-panel" id="canvasPanel" hidden>
+<div class="canvas-grid" id="canvasGrid"></div>
+<div class="connection-status" id="connectionStatus">
+<span class="status-dot" id="statusDot"></span>
+<span id="statusText">Connecting...</span>
+</div>
+<div class="canvas-viewport" id="canvasViewport">
+<div class="canvas-stage" id="canvasStage">
+<svg class="drawing-layer" id="drawingLayer"></svg>
+</div>
+</div>
+
+<div class="zoom-controls glass-pill">
+<button class="icon-button" id="zoomOutButton" type="button" aria-label="Zoom out">
+<span class="material-symbols-outlined">remove</span>
+</button>
+<span id="zoomValue">100%</span>
+<button class="icon-button" id="zoomInButton" type="button" aria-label="Zoom in">
+<span class="material-symbols-outlined">add</span>
+</button>
+<button class="icon-button" id="zoomResetButton" type="button" aria-label="Reset zoom">
+<span class="material-symbols-outlined">fit_screen</span>
+</button>
+</div>
+</section>
+</main>
+
+<section class="overlay-stack" id="overlayStack" aria-label="Connected dialogs" hidden>
+<article class="modal modal-templates" id="templatesPanel" hidden>
+<div class="modal-header">
+<div>
+<h2>Pick a template</h2>
+<p>Kickstart your next big idea with a pre-built canvas.</p>
+</div>
+<button class="icon-button" id="closeTemplatesButton" type="button" aria-label="Close templates">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+
+<div class="chip-row">
+<button class="chip chip-active" data-template-filter="all" type="button">All Templates</button>
+<button class="chip" data-template-filter="agile" type="button">Agile</button>
+<button class="chip" data-template-filter="ideation" type="button">Ideation</button>
+<button class="chip" data-template-filter="planning" type="button">Planning</button>
+</div>
+
+<div class="template-grid" id="templateGrid">
+<button class="template-card" data-template-name="Retrospective" data-template-category="agile" type="button">
+<div class="template-visual retro"></div>
+<h3>Retrospective</h3>
+<p>Reflect on your last sprint together.</p>
+</button>
+<button class="template-card" data-template-name="Kanban Board" data-template-category="agile" type="button">
+<div class="template-visual kanban"></div>
+<h3>Kanban Board</h3>
+<p>Organize tasks and track progress visually.</p>
+</button>
+<button class="template-card" data-template-name="Brainstorming" data-template-category="ideation" type="button">
+<div class="template-visual brainstorm"></div>
+<h3>Brainstorming</h3>
+<p>The sandbox for fresh ideas.</p>
+</button>
+<button class="template-card" data-template-name="User Journey" data-template-category="planning" type="button">
+<div class="template-visual journey"></div>
+<h3>User Journey</h3>
+<p>Map out the path your users take.</p>
+</button>
+<button class="template-card" data-template-name="Flowchart" data-template-category="planning" type="button">
+<div class="template-visual flow"></div>
+<h3>Flowchart</h3>
+<p>Connect logic and define process.</p>
+</button>
+<button class="template-card" data-template-name="Blank Canvas" data-template-category="ideation" type="button">
+<div class="template-visual blank"></div>
+<h3>Blank Canvas</h3>
+<p>No rules, just pure creativity.</p>
+</button>
+</div>
+<div class="templates-footer">
+<div class="templates-footer-meta">
+<div class="stacked-avatars footer-avatars">
+<div class="avatar avatar-photo">
+<img src="https://lh3.googleusercontent.com/aida-public/AB6AXuA259xYP3WNkTzD9F9VC7ee58D2ZyyuylGp_U4DbJGGN7R9svyHf3Qre9WshouviRFw2J37snImeLfWAUKVlUBRLQro2YtdWSavZEFCeWnBkntBduWle9-Prtr16TOzog4OspYM9VgQmuAYuLll1hr4DPhrY5dr-UZ9wRv984BEkWO_NZh63T3WUpxJitS3UAzJv30WFNaa_BRx_KnGV2NwHwDRPjgKDH8mOdHkdvVBvm6g5-IkM_QA_Ru6v-1_SK7AQHFm6ix0wIF6" alt="Team member">
+</div>
+<div class="avatar avatar-photo">
+<img src="https://lh3.googleusercontent.com/aida-public/AB6AXuCDGxOYH9FAl52d-75vyu-pwBp0YmSkR7-c3A2S0yCpwqEis_JLuvF0GqAVDnT_B8zMWDFRru8QaFrs_LKlgOycP1dBhraeI4mNowfrOFvEavMWSk4tp4kTcqExWkWvx00dIemFTKSD5BYw1kMpLL29zb1g43s-7YuSS_gYR2ry0IWu79ZaY8wUF3pLO3xVm2HRuJ4othmqhyVnKDdAJYaeDUir3o89XyOAOwJJjRxPOrEUkzRwWL8JSlGUm9kMTf9RpqldjrKzrgWk" alt="Team member">
+</div>
+<div class="avatar avatar-more">+12</div>
+</div>
+<span>Used by your team recently</span>
+</div>
+<div class="templates-footer-actions">
+<button class="button button-ghost" id="cancelTemplatesButton" type="button">Cancel</button>
+<button class="button button-primary-dark" id="exploreAllTemplatesButton" type="button">Explore All</button>
+</div>
+</div>
+</article>
+
+<article class="modal modal-share" id="sharePanel" hidden>
+<div class="modal-header">
+<div>
+<p class="eyebrow">Sharing</p>
+<h2>Share &amp; Collaborate</h2>
+<p>Manage multiplayer access for this canvas.</p>
+</div>
+<button class="icon-button" id="closeShareButton" type="button" aria-label="Close share dialog">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+
+<div class="share-link surface-subtle">
+<label for="shareLinkInput">General access</label>
+<div class="share-row">
+<div class="share-input">
+<span class="material-symbols-outlined">link</span>
+<input id="shareLinkInput" type="text" value="sunroom.canvas/design-291-xaj" readonly>
+</div>
+<button class="button button-primary" id="copyLinkButton" type="button">Copy</button>
+</div>
+<p class="share-note">Anyone with the link can view this canvas.</p>
+</div>
+
+<div class="access-list">
+<h3>People with access</h3>
+
+<div class="access-item">
+<div class="access-profile">
+<div class="avatar avatar-photo">
+<img src="https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=120&q=80" alt="Jordan Smith">
+</div>
+<div>
+<strong>Jordan Smith</strong>
+<span>jordan@sunroom.co</span>
+</div>
+</div>
+<span class="role-pill">Owner</span>
+</div>
+
+<div class="access-item">
+<div class="access-profile">
+<div class="avatar avatar-initials">AR</div>
+<div>
+<strong>Amara Reyes</strong>
+<span>amara.r@studio.net</span>
+</div>
+</div>
+<button class="role-select" data-role-index="1" type="button">Editor</button>
+</div>
+
+<div class="access-item">
+<div class="access-profile">
+<div class="avatar avatar-initials">KB</div>
+<div>
+<strong>Kaelen Brooks</strong>
+<span>kae@flowdesign.com</span>
+</div>
+</div>
+<button class="role-select" data-role-index="2" type="button">Commenter</button>
+</div>
+
+<div id="invitedList"></div>
+</div>
+
+<div class="invite-row">
+<input id="inviteEmailInput" type="email" placeholder="Add email or group...">
+<button class="button button-secondary" id="inviteButton" type="button">Invite</button>
+</div>
+<div class="share-footer">
+<button class="button button-ghost" id="doneShareButton" type="button">Done</button>
+</div>
+</article>
+</section>
+
+<input type="file" id="imageUploadInput" accept="image/*" hidden>
+<div class="toast" id="toast" hidden aria-live="polite"></div>
+</div>
+
+<script>
+(function () {
+const state = {
+screen: "dashboard",
+collection: "active",
+tool: "draw",
+shapeType: "rectangle",
+zoom: 1,
+panX: 0,
+panY: 0,
+boardSeed: 1,
+itemSeed: 0,
+isPanning: false,
+isDrawing: false,
+isDragging: false,
+isResizing: false,
+isCreatingShape: false,
+startX: 0,
+startY: 0,
+currentPath: null,
+currentShape: null,
+selectedItem: null,
+spacePressed: false,
+drawColor: "#854e09",
+strokeWidth: 3,
+clientId: 'client-' + Math.random().toString(36).substr(2, 9),
+ws: null,
+connected: false,
+strokes: []
+};
+
+const WS_URL = 'ws://localhost:8080';
+
+function connectWebSocket() {
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+try {
+state.ws = new WebSocket(WS_URL);
+state.ws.onopen = () => {
+state.connected = true;
+showToast('Connected to collaboration server');
+if (statusDot) statusDot.classList.add('connected');
+if (statusText) statusText.textContent = 'Connected';
+};
+state.ws.onclose = () => {
+state.connected = false;
+showToast('Disconnected from server. Reconnecting...');
+if (statusDot) statusDot.classList.remove('connected');
+if (statusText) statusText.textContent = 'Disconnected';
+setTimeout(connectWebSocket, 3000);
+};
+state.ws.onerror = (err) => {
+console.error('WebSocket error:', err);
+if (statusText) statusText.textContent = 'Connection error';
+};
+state.ws.onmessage = (event) => {
+const msg = JSON.parse(event.data);
+if (msg.type === 'sync') {
+msg.strokes.forEach(stroke => {
+state.strokes.push(stroke);
+renderStroke(stroke);
+});
+} else if (msg.type === 'stroke' && msg.clientId !== state.clientId) {
+state.strokes.push(msg.data);
+renderStroke(msg.data);
+}
+};
+} catch (e) {
+console.error('WebSocket connection failed:', e);
+if (statusText) statusText.textContent = 'Connection failed';
+setTimeout(connectWebSocket, 3000);
+}
+}
+
+function sendStroke(stroke) {
+if (state.ws && state.connected) {
+state.ws.send(JSON.stringify({
+type: 'stroke',
+data: stroke
+}));
+}
+}
+
+function renderStroke(stroke) {
+const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+path.setAttribute("fill", "none");
+path.setAttribute("stroke", stroke.color || state.drawColor);
+path.setAttribute("stroke-width", stroke.width || state.strokeWidth);
+path.setAttribute("stroke-linecap", "round");
+path.setAttribute("stroke-linejoin", "round");
+path.classList.add("drawing-path");
+path.setAttribute("data-stroke-id", stroke.id);
+if (stroke.points && stroke.points.length > 0) {
+let d = "M " + stroke.points[0].x + " " + stroke.points[0].y;
+for (let i = 1; i < stroke.points.length; i++) {
+d += " L " + stroke.points[i].x + " " + stroke.points[i].y;
+}
+path.setAttribute("d", d);
+}
+drawingLayer.appendChild(path);
+}
+
+connectWebSocket();
+
+const roles = ["Viewer", "Editor", "Commenter"];
+const navLinks = Array.from(document.querySelectorAll(".topnav a[data-view]"));
+const toolButtons = Array.from(document.querySelectorAll(".tool-button"));
+const dashboardPanel = document.getElementById("dashboardPanel");
+const boardsGrid = document.getElementById("boardsGrid");
+const createBoardCard = document.getElementById("createBoardCard");
+const boardSearchInput = document.getElementById("boardSearchInput");
+const boardHeading = document.getElementById("boardHeading");
+const boardMeta = document.getElementById("boardMeta");
+const boardEmptyState = document.getElementById("boardEmptyState");
+const canvasStage = document.getElementById("canvasStage");
+const canvasViewport = document.getElementById("canvasViewport");
+const canvasPanel = document.getElementById("canvasPanel");
+const dashboardTopbarActions = document.getElementById("dashboardTopbarActions");
+const canvasTopbarActions = document.getElementById("canvasTopbarActions");
+const zoomValue = document.getElementById("zoomValue");
+const templatesPanel = document.getElementById("templatesPanel");
+const sharePanel = document.getElementById("sharePanel");
+const overlayStack = document.getElementById("overlayStack");
+const toast = document.getElementById("toast");
+const drawingLayer = document.getElementById("drawingLayer");
+const shapeSubmenu = document.getElementById("shapeSubmenu");
+const imageUploadInput = document.getElementById("imageUploadInput");
+
+function boardCards() {
+return Array.from(document.querySelectorAll(".board-card:not(.board-card-create)"));
+}
+
+function showToast(message) {
+toast.textContent = message;
+toast.hidden = false;
+clearTimeout(showToast.timer);
+showToast.timer = setTimeout(() => {
+toast.hidden = true;
+}, 2200);
+}
+
+function syncOverlayVisibility() {
+overlayStack.hidden = templatesPanel.hidden && sharePanel.hidden;
+}
+
+function closeOverlay() {
+templatesPanel.hidden = true;
+sharePanel.hidden = true;
+syncOverlayVisibility();
+setActiveNav(state.collection === "archived" ? "archives" : "dashboard");
+}
+
+function openPanel(panel) {
+templatesPanel.hidden = panel !== templatesPanel;
+sharePanel.hidden = panel !== sharePanel;
+syncOverlayVisibility();
+}
+
+function setActiveNav(view) {
+navLinks.forEach((link) => link.classList.toggle("is-active", link.dataset.view === view));
+}
+
+function setScreen(screen) {
+state.screen = screen;
+dashboardPanel.hidden = screen !== "dashboard";
+canvasPanel.hidden = screen !== "canvas";
+dashboardTopbarActions.hidden = screen !== "dashboard";
+canvasTopbarActions.hidden = screen !== "canvas";
+document.body.classList.toggle("view-dashboard", screen === "dashboard");
+document.body.classList.toggle("view-canvas", screen === "canvas");
+}
+
+function updateCanvasStatus() {
+zoomValue.textContent = Math.round(state.zoom * 100) + "%";
+}
+
+function setActiveTool(tool) {
+state.tool = tool;
+toolButtons.forEach((button) => button.classList.toggle("is-active", button.dataset.tool === tool));
+shapeSubmenu.hidden = true;
+deselectAll();
+if (tool === "hand") {
+canvasViewport.style.cursor = "grab";
+} else if (tool === "select") {
+canvasViewport.style.cursor = "default";
+} else {
+canvasViewport.style.cursor = "crosshair";
+}
+updateCanvasStatus();
+showToast((toolButtons.find((button) => button.dataset.tool === tool) || { dataset: { label: tool } }).dataset.label + " tool selected");
+}
+
+function selectBoard(card, announce) {
+boardCards().forEach((item) => item.classList.remove("is-active"));
+card.classList.add("is-active");
+state.collection = card.dataset.collection;
+setActiveNav(state.collection === "archived" ? "archives" : "dashboard");
+if (announce) {
+showToast("Opened " + card.dataset.boardTitle);
+}
+}
+
+function updateBoardVisibility() {
+const search = boardSearchInput.value.trim().toLowerCase();
+let visibleCount = 0;
+
+boardCards().forEach((card) => {
+const matchesCollection = state.collection === "archived" ? card.dataset.collection === "archived" : card.dataset.collection === "active";
+const matchesSearch = card.dataset.boardTitle.toLowerCase().includes(search) || card.dataset.description.toLowerCase().includes(search);
+const isVisible = matchesCollection && matchesSearch;
+card.hidden = !isVisible;
+if (isVisible) {
+visibleCount += 1;
+}
+});
+
+createBoardCard.hidden = state.collection === "archived" || search.length > 0;
+boardEmptyState.hidden = visibleCount > 0;
+boardHeading.textContent = state.collection === "archived" ? "Archived Boards" : "Saved Boards";
+boardMeta.textContent = "Showing " + visibleCount + " " + (state.collection === "archived" ? "archived" : "active") + " board" + (visibleCount === 1 ? "" : "s");
+
+const activeVisibleCard = boardCards().find((card) => card.classList.contains("is-active") && !card.hidden);
+if (!activeVisibleCard) {
+const firstVisibleCard = boardCards().find((card) => !card.hidden);
+if (firstVisibleCard) {
+selectBoard(firstVisibleCard, false);
+}
+}
+}
+
+function setBoardLayout(layout) {
+boardsGrid.classList.toggle("list-view", layout === "list");
+document.getElementById("gridViewButton").classList.toggle("is-soft", layout === "grid");
+document.getElementById("listViewButton").classList.toggle("is-soft", layout === "list");
+}
+
+function createBoard(title, description) {
+const card = document.createElement("button");
+card.type = "button";
+card.className = "board-card";
+card.dataset.boardTitle = title;
+card.dataset.description = description;
+card.dataset.collection = "active";
+card.innerHTML = '<div class="board-preview"><div class="board-preview-placeholder"></div></div><h3>' + title + '</h3><p>Edited just now</p>';
+card.addEventListener("click", () => {
+selectBoard(card, true);
+setScreen("canvas");
+});
+boardsGrid.insertBefore(card, createBoardCard);
+updateBoardVisibility();
+selectBoard(card, false);
+}
+
+function cycleRole(event) {
+const button = event.currentTarget;
+const nextIndex = (Number(button.dataset.roleIndex) + 1) % roles.length;
+button.dataset.roleIndex = String(nextIndex);
+button.textContent = roles[nextIndex];
+showToast("Role changed to " + roles[nextIndex]);
+}
+
+function filterTemplates(category) {
+document.querySelectorAll("[data-template-filter]").forEach((chip) => {
+chip.classList.toggle("chip-active", chip.dataset.templateFilter === category);
+});
+document.querySelectorAll(".template-card").forEach((card) => {
+card.hidden = category !== "all" && card.dataset.templateCategory !== category;
+});
+}
+
+async function copyLink() {
+const input = document.getElementById("shareLinkInput");
+try {
+if (navigator.clipboard && window.isSecureContext) {
+await navigator.clipboard.writeText(input.value);
+} else {
+input.focus();
+input.select();
+document.execCommand("copy");
+}
+showToast("Share link copied");
+} catch (error) {
+input.focus();
+input.select();
+showToast("Select the link and copy it manually");
+}
+}
+
+function addInvite() {
+const input = document.getElementById("inviteEmailInput");
+const email = input.value.trim();
+if (!email || !email.includes("@")) {
+showToast("Enter a valid email address");
+return;
+}
+
+const rawName = email.split("@")[0].replace(/[._-]+/g, " ");
+const displayName = rawName.replace(/\b\w/g, (character) => character.toUpperCase());
+const initials = displayName.split(" ").filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+const wrapper = document.createElement("div");
+wrapper.className = "access-item";
+wrapper.innerHTML = '<div class="access-profile"><div class="avatar avatar-initials">' + initials + '</div><div><strong>' + displayName + '</strong><span>' + email + '</span></div></div><button class="role-select" data-role-index="1" type="button">Editor</button>';
+document.getElementById("invitedList").appendChild(wrapper);
+wrapper.querySelector(".role-select").addEventListener("click", cycleRole);
+input.value = "";
+showToast("Invitation added for " + email);
+}
+
+function getCanvasPoint(clientX, clientY) {
+const rect = canvasViewport.getBoundingClientRect();
+return {
+x: (clientX - rect.left - state.panX) / state.zoom,
+y: (clientY - rect.top - state.panY) / state.zoom
+};
+}
+
+function applyTransform() {
+canvasStage.style.transform = 'translate(' + state.panX + 'px, ' + state.panY + 'px) scale(' + state.zoom + ')';
+}
+
+function getRelativeMousePosition(e) {
+const rect = canvasViewport.getBoundingClientRect();
+return {
+x: (e.clientX - rect.left - state.panX) / state.zoom,
+y: (e.clientY - rect.top - state.panY) / state.zoom
+};
+}
+
+function deselectAll() {
+if (state.selectedItem) {
+state.selectedItem.classList.remove("selected");
+if (state.selectedItem.querySelector(".resize-handles")) {
+state.selectedItem.querySelector(".resize-handles").remove();
+}
+state.selectedItem = null;
+}
+}
+
+function selectItem(element) {
+deselectAll();
+state.selectedItem = element;
+element.classList.add("selected");
+addResizeHandles(element);
+}
+
+function addResizeHandles(element) {
+let handlesContainer = element.querySelector(".resize-handles");
+if (!handlesContainer) {
+handlesContainer = document.createElement("div");
+handlesContainer.className = "resize-handles";
+handlesContainer.innerHTML = '<div class="resize-handle nw" data-handle="nw"></div><div class="resize-handle ne" data-handle="ne"></div><div class="resize-handle sw" data-handle="sw"></div><div class="resize-handle se" data-handle="se"></div>';
+element.appendChild(handlesContainer);
+}
+}
+
+function createStickyNote(x, y) {
+state.itemSeed += 1;
+const colors = ["#fff3ac", "#ddf0ff", "#d4f7dd", "#f7d4d4", "#f7e8d4"];
+const color = colors[state.itemSeed % colors.length];
+const note = document.createElement("div");
+note.className = "sticky-note canvas-item";
+note.style.cssText = "left:" + x + "px;top:" + y + "px;background:" + color + ";";
+note.innerHTML = '<h3 contenteditable="true">Note ' + state.itemSeed + '</h3><p contenteditable="true">Double-click to edit...</p><span class="note-timestamp">Just now</span>';
+canvasStage.appendChild(note);
+makeDraggable(note);
+return note;
+}
+
+function createShapeElement(type, x, y, width, height) {
+state.itemSeed += 1;
+const shape = document.createElement("div");
+shape.className = "canvas-shape canvas-item";
+shape.dataset.shapeType = type;
+
+if (type === "circle") {
+const size = Math.max(Math.abs(width), Math.abs(height));
+const leftPos = width < 0 ? x + width : x;
+const topPos = height < 0 ? y + height : y;
+shape.style.cssText = "left:" + leftPos + "px;top:" + topPos + "px;width:" + size + "px;height:" + size + "px;border-radius:50%;";
+} else if (type === "line") {
+const length = Math.sqrt(width * width + height * height);
+const angle = Math.atan2(height, width) * 180 / Math.PI;
+const leftPos = width < 0 ? x + width : x;
+const topPos = height < 0 ? y + height : y;
+shape.style.cssText = "left:" + leftPos + "px;top:" + topPos + "px;width:" + Math.abs(width) + "px;height:" + Math.abs(height) + "px;position:relative;";
+const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+svg.setAttribute("width", "100%");
+svg.setAttribute("height", "100%");
+svg.style.overflow = "visible";
+const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+line.setAttribute("x1", "0");
+line.setAttribute("y1", "0");
+line.setAttribute("x2", String(Math.abs(width)));
+line.setAttribute("y2", String(Math.abs(height)));
+line.setAttribute("stroke", "#854e09");
+line.setAttribute("stroke-width", "3");
+line.setAttribute("stroke-linecap", "round");
+svg.appendChild(line);
+shape.appendChild(svg);
+} else if (type === "arrow") {
+const length = Math.sqrt(width * width + height * height);
+const angle = Math.atan2(height, width) * 180 / Math.PI;
+const leftPos = width < 0 ? x + width : x;
+const topPos = height < 0 ? y + height : y;
+shape.style.cssText = "left:" + leftPos + "px;top:" + topPos + "px;width:" + Math.abs(width) + "px;height:" + Math.abs(height) + "px;position:relative;";
+const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+svg.setAttribute("width", "100%");
+svg.setAttribute("height", "100%");
+svg.style.overflow = "visible";
+const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+const marker = document.createElementNS("http://www.w3.org/2000/svg", "marker");
+marker.setAttribute("id", "arrowhead-" + state.itemSeed);
+marker.setAttribute("markerWidth", "10");
+marker.setAttribute("markerHeight", "7");
+marker.setAttribute("refX", "9");
+marker.setAttribute("refY", "3.5");
+marker.setAttribute("orient", "auto");
+const polygon = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+polygon.setAttribute("points", "0 0, 10 3.5, 0 7");
+polygon.setAttribute("fill", "#854e09");
+marker.appendChild(polygon);
+defs.appendChild(marker);
+svg.appendChild(defs);
+const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+line.setAttribute("x1", "0");
+line.setAttribute("y1", "0");
+line.setAttribute("x2", String(Math.abs(width)));
+line.setAttribute("y2", String(Math.abs(height)));
+line.setAttribute("stroke", "#854e09");
+line.setAttribute("stroke-width", "3");
+line.setAttribute("marker-end", "url(#arrowhead-" + state.itemSeed + ")");
+svg.appendChild(line);
+shape.appendChild(svg);
+} else {
+const leftPos = width < 0 ? x + width : x;
+const topPos = height < 0 ? y + height : y;
+shape.style.cssText = "left:" + leftPos + "px;top:" + topPos + "px;width:" + Math.abs(width) + "px;height:" + Math.abs(height) + "px;";
+}
+
+canvasStage.appendChild(shape);
+makeDraggable(shape);
+return shape;
+}
+
+function createTextElement(x, y) {
+state.itemSeed += 1;
+const textEl = document.createElement("div");
+textEl.className = "canvas-text canvas-item";
+textEl.contentEditable = true;
+textEl.style.cssText = "left:" + x + "px;top:" + y + "px;";
+textEl.textContent = "Type here...";
+canvasStage.appendChild(textEl);
+makeDraggable(textEl);
+textEl.focus();
+return textEl;
+}
+
+function createImageElement(src, x, y) {
+state.itemSeed += 1;
+const imgContainer = document.createElement("div");
+imgContainer.className = "canvas-image canvas-item";
+imgContainer.style.cssText = "left:" + x + "px;top:" + y + "px;";
+imgContainer.innerHTML = '<img src="' + src + '" alt="Uploaded image" draggable="false">';
+canvasStage.appendChild(imgContainer);
+makeDraggable(imgContainer);
+return imgContainer;
+}
+
+function makeDraggable(element) {
+let startX, startY, startLeft, startTop;
+let hasMoved = false;
+
+element.addEventListener("mousedown", (e) => {
+if (state.tool !== "select" && state.tool !== "note") return;
+if (e.target.getAttribute("contenteditable") === "true") return;
+if (e.target.classList.contains("resize-handle")) return;
+
+e.stopPropagation();
+e.preventDefault();
+state.isDragging = true;
+hasMoved = false;
+startX = e.clientX;
+startY = e.clientY;
+startLeft = element.offsetLeft;
+startTop = element.offsetTop;
+selectItem(element);
+
+const onMouseMove = (e) => {
+if (!state.isDragging) return;
+const dx = (e.clientX - startX) / state.zoom;
+const dy = (e.clientY - startY) / state.zoom;
+if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+hasMoved = true;
+}
+element.style.left = (startLeft + dx) + "px";
+element.style.top = (startTop + dy) + "px";
+};
+
+const onMouseUp = () => {
+state.isDragging = false;
+document.removeEventListener("mousemove", onMouseMove);
+document.removeEventListener("mouseup", onMouseUp);
+};
+
+document.addEventListener("mousemove", onMouseMove);
+document.addEventListener("mouseup", onMouseUp);
+});
+
+element.addEventListener("click", (e) => {
+if (state.tool === "select" && !hasMoved) {
+e.stopPropagation();
+selectItem(element);
+}
+});
+}
+
+function handleResize(e, element, handle) {
+const startWidth = element.offsetWidth;
+const startHeight = element.offsetHeight;
+const startLeft = element.offsetLeft;
+const startTop = element.offsetTop;
+const startX = e.clientX;
+const startY = e.clientY;
+
+const onMouseMove = (e) => {
+const dx = (e.clientX - startX) / state.zoom;
+const dy = (e.clientY - startY) / state.zoom;
+
+if (handle === "se") {
+element.style.width = Math.max(50, startWidth + dx) + "px";
+element.style.height = Math.max(50, startHeight + dy) + "px";
+} else if (handle === "sw") {
+element.style.width = Math.max(50, startWidth - dx) + "px";
+element.style.height = Math.max(50, startHeight + dy) + "px";
+element.style.left = (startLeft + dx) + "px";
+} else if (handle === "ne") {
+element.style.width = Math.max(50, startWidth + dx) + "px";
+element.style.height = Math.max(50, startHeight - dy) + "px";
+element.style.top = (startTop + dy) + "px";
+} else if (handle === "nw") {
+element.style.width = Math.max(50, startWidth - dx) + "px";
+element.style.height = Math.max(50, startHeight - dy) + "px";
+element.style.left = (startLeft + dx) + "px";
+element.style.top = (startTop + dy) + "px";
+}
+};
+
+const onMouseUp = () => {
+state.isResizing = false;
+document.removeEventListener("mousemove", onMouseMove);
+document.removeEventListener("mouseup", onMouseUp);
+};
+
+document.addEventListener("mousemove", onMouseMove);
+document.addEventListener("mouseup", onMouseUp);
+}
+
+canvasViewport.addEventListener("mousedown", (e) => {
+if (state.spacePressed || state.tool === "hand" || e.button === 1) {
+state.isPanning = true;
+state.startX = e.clientX - state.panX;
+state.startY = e.clientY - state.panY;
+canvasViewport.style.cursor = "grabbing";
+return;
+}
+
+const point = getCanvasPoint(e.clientX, e.clientY);
+
+if (state.tool === "draw") {
+state.isDrawing = true;
+const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+path.setAttribute("fill", "none");
+path.setAttribute("stroke", state.drawColor);
+path.setAttribute("stroke-width", state.strokeWidth);
+path.setAttribute("stroke-linecap", "round");
+path.setAttribute("stroke-linejoin", "round");
+path.classList.add("drawing-path");
+let d = "M " + point.x + " " + point.y;
+path.setAttribute("d", d);
+drawingLayer.appendChild(path);
+state.currentPath = path;
+state.pathPoints = [{ x: point.x, y: point.y }];
+} else if (state.tool === "note") {
+deselectAll();
+createStickyNote(point.x - 100, point.y - 80);
+} else if (state.tool === "shape") {
+state.isCreatingShape = true;
+state.startX = point.x;
+state.startY = point.y;
+const preview = document.createElement("div");
+preview.className = "canvas-shape canvas-item shape-preview";
+preview.style.cssText = "left:" + point.x + "px;top:" + point.y + "px;width:0;height:0;border:2px dashed #854e09;background:rgba(225,155,83,0.2);";
+canvasStage.appendChild(preview);
+state.currentShape = preview;
+} else if (state.tool === "text") {
+deselectAll();
+createTextElement(point.x, point.y);
+} else if (state.tool === "select") {
+deselectAll();
+}
+});
+
+canvasViewport.addEventListener("mousemove", (e) => {
+if (state.isPanning) {
+state.panX = e.clientX - state.startX;
+state.panY = e.clientY - state.startY;
+applyTransform();
+return;
+}
+
+if (state.isDrawing && state.currentPath) {
+const point = getCanvasPoint(e.clientX, e.clientY);
+state.pathPoints.push({ x: point.x, y: point.y });
+let d = "M " + state.pathPoints[0].x + " " + state.pathPoints[0].y;
+for (let i = 1; i < state.pathPoints.length; i++) {
+const p0 = state.pathPoints[i - 1];
+const p1 = state.pathPoints[i];
+const midX = (p0.x + p1.x) / 2;
+const midY = (p0.y + p1.y) / 2;
+d += " Q " + p0.x + " " + p0.y + " " + midX + " " + midY;
+}
+d += " L " + point.x + " " + point.y;
+state.currentPath.setAttribute("d", d);
+}
+
+if (state.isCreatingShape && state.currentShape) {
+const point = getCanvasPoint(e.clientX, e.clientY);
+const width = point.x - state.startX;
+const height = point.y - state.startY;
+state.currentShape.style.width = Math.abs(width) + "px";
+state.currentShape.style.height = Math.abs(height) + "px";
+state.currentShape.style.left = Math.min(state.startX, point.x) + "px";
+state.currentShape.style.top = Math.min(state.startY, point.y) + "px";
+}
+});
+
+canvasViewport.addEventListener("mouseup", (e) => {
+if (state.isPanning) {
+state.isPanning = false;
+canvasViewport.style.cursor = state.tool === "hand" ? "grab" : (state.tool === "select" ? "default" : "crosshair");
+return;
+}
+
+if (state.isDrawing) {
+state.isDrawing = false;
+if (state.pathPoints && state.pathPoints.length > 1) {
+const stroke = {
+id: 'stroke-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9),
+clientId: state.clientId,
+points: state.pathPoints.slice(),
+color: state.drawColor,
+width: state.strokeWidth
+};
+state.strokes.push(stroke);
+sendStroke(stroke);
+}
+state.currentPath = null;
+state.pathPoints = [];
+}
+
+if (state.isCreatingShape && state.currentShape) {
+const point = getCanvasPoint(e.clientX, e.clientY);
+const width = point.x - state.startX;
+const height = point.y - state.startY;
+state.currentShape.remove();
+if (Math.abs(width) > 10 || Math.abs(height) > 10) {
+createShapeElement(state.shapeType, state.startX, state.startY, width, height);
+}
+state.currentShape = null;
+state.isCreatingShape = false;
+}
+});
+
+canvasViewport.addEventListener("click", (e) => {
+if (state.tool === "image") {
+imageUploadInput.click();
+}
+});
+
+imageUploadInput.addEventListener("change", (e) => {
+const file = e.target.files[0];
+if (file) {
+const reader = new FileReader();
+reader.onload = (event) => {
+const point = getCanvasPoint(window.innerWidth / 2, window.innerHeight / 2);
+createImageElement(event.target.result, point.x - 100, point.y - 100);
+};
+reader.readAsDataURL(file);
+}
+imageUploadInput.value = "";
+});
+
+document.addEventListener("keydown", (e) => {
+if (e.code === "Space" && !state.spacePressed && state.screen === "canvas") {
+e.preventDefault();
+state.spacePressed = true;
+canvasViewport.style.cursor = "grab";
+}
+if ((e.key === "Delete" || e.key === "Backspace") && state.selectedItem && state.screen === "canvas") {
+if (document.activeElement.getAttribute("contenteditable") !== "true") {
+e.preventDefault();
+state.selectedItem.remove();
+state.selectedItem = null;
+showToast("Item deleted");
+}
+}
+});
+
+document.addEventListener("keyup", (e) => {
+if (e.code === "Space") {
+state.spacePressed = false;
+canvasViewport.style.cursor = state.tool === "hand" ? "grab" : (state.tool === "select" ? "default" : "crosshair");
+}
+});
+
+canvasViewport.addEventListener("wheel", (e) => {
+if (state.screen !== "canvas") return;
+e.preventDefault();
+const zoomIntensity = 0.05;
+const delta = e.deltaY > 0 ? (1 - zoomIntensity) : (1 + zoomIntensity);
+const newZoom = Math.max(0.25, Math.min(4, state.zoom * delta));
+
+const rect = canvasViewport.getBoundingClientRect();
+const mouseX = e.clientX - rect.left;
+const mouseY = e.clientY - rect.top;
+
+const pointX = (mouseX - state.panX) / state.zoom;
+const pointY = (mouseY - state.panY) / state.zoom;
+
+state.zoom = newZoom;
+
+state.panX = mouseX - pointX * state.zoom;
+state.panY = mouseY - pointY * state.zoom;
+
+applyTransform();
+updateCanvasStatus();
+}, { passive: false });
+
+canvasStage.addEventListener("mousedown", (e) => {
+if (e.target.classList.contains("resize-handle") && state.selectedItem) {
+e.stopPropagation();
+state.isResizing = true;
+const handle = e.target.dataset.handle;
+handleResize(e, state.selectedItem, handle);
+}
+});
+
+navLinks.forEach((link) => {
+link.addEventListener("click", (event) => {
+event.preventDefault();
+if (link.dataset.view === "templates") {
+setActiveNav("templates");
+openPanel(templatesPanel);
+return;
+}
+state.collection = link.dataset.view === "archives" ? "archived" : "active";
+setActiveNav(link.dataset.view);
+closeOverlay();
+setScreen("dashboard");
+updateBoardVisibility();
+});
+});
+
+toolButtons.forEach((button) => {
+button.addEventListener("click", () => {
+if (button.id === "shapeToolButton") {
+shapeSubmenu.hidden = !shapeSubmenu.hidden;
+} else if (button.classList.contains("shape-submenu-btn")) {
+// Handle shape submenu button clicks
+state.shapeType = button.dataset.shape;
+state.tool = "shape";
+toolButtons.forEach((b) => b.classList.toggle("is-active", b.dataset.tool === "shape"));
+document.querySelectorAll(".shape-submenu-btn").forEach((b) => b.classList.remove("is-active"));
+button.classList.add("is-active");
+shapeSubmenu.hidden = true;
+document.getElementById("shapeToolButton").classList.add("is-active");
+updateCanvasStatus();
+showToast(button.dataset.label + " selected");
+} else {
+shapeSubmenu.hidden = true;
+setActiveTool(button.dataset.tool);
+}
+});
+});
+
+boardCards().forEach((card) => {
+card.addEventListener("click", () => {
+selectBoard(card, true);
+setScreen("canvas");
+});
+});
+
+document.getElementById("openShareButton").addEventListener("click", () => {
+openPanel(sharePanel);
+});
+document.getElementById("exploreTemplatesButton").addEventListener("click", () => openPanel(templatesPanel));
+document.getElementById("settingsButton").addEventListener("click", () => showToast("Studio settings: use zoom controls or the toolbar to adjust the canvas."));
+document.getElementById("helpButton").addEventListener("click", () => showToast("Tip: search boards, switch tools, and use + to add items."));
+document.getElementById("canvasSettingsButton").addEventListener("click", () => showToast("Canvas settings: use tool selection and zoom controls."));
+document.getElementById("canvasHelpButton").addEventListener("click", () => showToast("Tip: Space+drag to pan, scroll to zoom. Press Delete to remove selected item."));
+document.getElementById("newBoardButton").addEventListener("click", () => {
+state.boardSeed += 1;
+state.collection = "active";
+setActiveNav("dashboard");
+createBoard("New Board " + state.boardSeed, "Fresh blank board ready for sketching.");
+setScreen("canvas");
+showToast("Blank board created");
+});
+document.getElementById("resumeSessionButton").addEventListener("click", () => {
+const board = boardCards().find((card) => card.dataset.boardTitle === "Branding Moodboard");
+if (board) {
+selectBoard(board, false);
+}
+state.collection = "active";
+setActiveNav("dashboard");
+setScreen("canvas");
+showToast("Resumed Brand Sprint Workshop");
+});
+document.getElementById("gridViewButton").addEventListener("click", () => setBoardLayout("grid"));
+document.getElementById("listViewButton").addEventListener("click", () => setBoardLayout("list"));
+boardSearchInput.addEventListener("input", updateBoardVisibility);
+createBoardCard.addEventListener("click", () => {
+state.boardSeed += 1;
+state.collection = "active";
+setActiveNav("dashboard");
+createBoard("Untitled Board " + state.boardSeed, "Fresh blank board ready for sketching.");
+setScreen("canvas");
+showToast("New board added");
+});
+document.getElementById("zoomOutButton").addEventListener("click", () => {
+state.zoom = Math.max(0.25, state.zoom * 0.9);
+applyTransform();
+updateCanvasStatus();
+});
+document.getElementById("zoomInButton").addEventListener("click", () => {
+state.zoom = Math.min(4, state.zoom * 1.1);
+applyTransform();
+updateCanvasStatus();
+});
+document.getElementById("zoomResetButton").addEventListener("click", () => {
+state.zoom = 1;
+state.panX = 0;
+state.panY = 0;
+applyTransform();
+updateCanvasStatus();
+});
+document.getElementById("closeTemplatesButton").addEventListener("click", closeOverlay);
+document.getElementById("cancelTemplatesButton").addEventListener("click", closeOverlay);
+document.getElementById("exploreAllTemplatesButton").addEventListener("click", closeOverlay);
+document.getElementById("closeShareButton").addEventListener("click", closeOverlay);
+document.getElementById("doneShareButton").addEventListener("click", closeOverlay);
+document.getElementById("copyLinkButton").addEventListener("click", copyLink);
+document.getElementById("inviteButton").addEventListener("click", addInvite);
+
+document.querySelectorAll(".role-select").forEach((button) => button.addEventListener("click", cycleRole));
+document.querySelectorAll("[data-template-filter]").forEach((chip) => {
+chip.addEventListener("click", () => filterTemplates(chip.dataset.templateFilter));
+});
+document.querySelectorAll(".template-card").forEach((card) => {
+card.addEventListener("click", () => {
+state.boardSeed += 1;
+state.collection = "active";
+setActiveNav("dashboard");
+createBoard(card.dataset.templateName + " Board", "Created from the " + card.dataset.templateName + " template.");
+closeOverlay();
+setScreen("canvas");
+applyTemplate(card.dataset.templateName);
+showToast(card.dataset.templateName + " template applied");
+});
+});
+
+function applyTemplate(templateName) {
+clearCanvas();
+const templates = {
+"Retrospective": createRetrospectiveTemplate,
+"Kanban Board": createKanbanTemplate,
+"Brainstorming": createBrainstormTemplate,
+"User Journey": createUserJourneyTemplate,
+"Flowchart": createFlowchartTemplate,
+"Blank Canvas": function() {}
+};
+if (templates[templateName]) {
+templates[templateName]();
+}
+}
+
+function clearCanvas() {
+canvasStage.querySelectorAll(".canvas-item, .drawing-path").forEach((el) => el.remove());
+}
+
+function createStickyNoteAt(x, y, title, body, color) {
+const note = document.createElement("div");
+note.className = "sticky-note canvas-item";
+note.style.cssText = "left:" + x + "px;top:" + y + "px;background:" + color + ";width:220px;min-height:180px;";
+note.innerHTML = '<h3 contenteditable="true">' + title + '</h3><p contenteditable="true">' + body + '</p><span class="note-timestamp">Template</span>';
+canvasStage.appendChild(note);
+makeDraggable(note);
+return note;
+}
+
+function createShapeAt(type, x, y, width, height) {
+const shape = document.createElement("div");
+shape.className = "canvas-shape canvas-item";
+if (type === "rectangle") {
+shape.style.cssText = "left:" + x + "px;top:" + y + "px;width:" + width + "px;height:" + height + "px;background:rgba(171,216,239,0.42);border:2px solid var(--tertiary);border-radius:12px;";
+} else if (type === "circle") {
+shape.style.cssText = "left:" + x + "px;top:" + y + "px;width:" + width + "px;height:" + width + "px;background:rgba(225,155,83,0.3);border:2px solid var(--primary-bright);border-radius:50%;";
+}
+canvasStage.appendChild(shape);
+makeDraggable(shape);
+return shape;
+}
+
+function createTextAt(x, y, text, size) {
+const textEl = document.createElement("div");
+textEl.className = "canvas-text canvas-item";
+textEl.contentEditable = true;
+textEl.style.cssText = "left:" + x + "px;top:" + y + "px;font-size:" + (size || 16) + "px;font-weight:600;color:var(--text);background:transparent;";
+textEl.textContent = text;
+canvasStage.appendChild(textEl);
+makeDraggable(textEl);
+return textEl;
+}
+
+function createLineAt(x1, y1, x2, y2) {
+const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+svg.setAttribute("class", "drawing-path");
+svg.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible;";
+const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+line.setAttribute("x1", x1);
+line.setAttribute("y1", y1);
+line.setAttribute("x2", x2);
+line.setAttribute("y2", y2);
+line.setAttribute("stroke", "#854e09");
+line.setAttribute("stroke-width", "2");
+line.setAttribute("stroke-dasharray", "5,5");
+svg.appendChild(line);
+drawingLayer.appendChild(svg);
+}
+
+function createRetrospectiveTemplate() {
+createTextAt(150, 40, "Retrospective", 28);
+createStickyNoteAt(100, 100, "What went well?", "List positive outcomes...", "#d4f7dd");
+createStickyNoteAt(350, 100, "What didn't go well?", "Areas for improvement...", "#f7d4d4");
+createStickyNoteAt(100, 350, "What can we improve?", "Action items for next sprint...", "#ddf0ff");
+createStickyNoteAt(350, 350, "Action Items", "Assign owners and deadlines...", "#fff3ac");
+}
+
+function createKanbanTemplate() {
+createTextAt(100, 30, "Kanban Board", 28);
+createShapeAt("rectangle", 80, 80, 200, 450);
+createShapeAt("rectangle", 310, 80, 200, 450);
+createShapeAt("rectangle", 540, 80, 200, 450);
+createTextAt(130, 95, "To Do", 18);
+createTextAt(360, 95, "In Progress", 18);
+createTextAt(590, 95, "Done", 18);
+createStickyNoteAt(95, 130, "Task 1", "Description...", "#f7e8d4");
+createStickyNoteAt(95, 250, "Task 2", "Description...", "#f7e8d4");
+createStickyNoteAt(325, 130, "Task 3", "In progress...", "#ddf0ff");
+createStickyNoteAt(555, 130, "Task 4", "Completed!", "#d4f7dd");
+}
+
+function createBrainstormTemplate() {
+createTextAt(300, 30, "Brainstorming", 28);
+createShapeAt("circle", 320, 200, 140, 140);
+createTextAt(365, 265, "Main Idea", 16);
+createShapeAt("circle", 100, 150, 100, 100);
+createShapeAt("circle", 560, 150, 100, 100);
+createShapeAt("circle", 100, 350, 100, 100);
+createShapeAt("circle", 560, 350, 100, 100);
+createStickyNoteAt(80, 130, "Idea 1", "Expand on this...", "#fff3ac");
+createStickyNoteAt(540, 130, "Idea 2", "Expand on this...", "#ddf0ff");
+createStickyNoteAt(80, 330, "Idea 3", "Expand on this...", "#d4f7dd");
+createStickyNoteAt(540, 330, "Idea 4", "Expand on this...", "#f7d4d4");
+}
+
+function createUserJourneyTemplate() {
+createTextAt(200, 30, "User Journey Map", 28);
+createTextAt(80, 100, "Awareness", 14);
+createTextAt(230, 100, "Consideration", 14);
+createTextAt(400, 100, "Purchase", 14);
+createTextAt(550, 100, "Retention", 14);
+createShapeAt("rectangle", 60, 130, 120, 200);
+createShapeAt("rectangle", 210, 130, 120, 200);
+createShapeAt("rectangle", 380, 130, 120, 200);
+createShapeAt("rectangle", 530, 130, 120, 200);
+createStickyNoteAt(70, 150, "Touchpoint", "User discovers product...", "#ddf0ff");
+createStickyNoteAt(220, 150, "Research", "Compares options...", "#fff3ac");
+createStickyNoteAt(390, 150, "Decision", "Makes purchase...", "#d4f7dd");
+createStickyNoteAt(540, 150, "Support", "Onboarding help...", "#f7e8d4");
+createTextAt(80, 360, "Emotions:", 16);
+createStickyNoteAt(70, 390, "Happy", "Excited to try!", "#d4f7dd");
+createStickyNoteAt(220, 390, "Curious", "Want to learn more", "#fff3ac");
+}
+
+function createFlowchartTemplate() {
+createTextAt(250, 30, "Flowchart", 28);
+createShapeAt("circle", 280, 90, 80, 80);
+createTextAt(300, 125, "Start", 14);
+createShapeAt("rectangle", 240, 200, 160, 60);
+createTextAt(280, 220, "Process Step 1", 12);
+createShapeAt("rectangle", 240, 300, 160, 60);
+createTextAt(280, 320, "Decision Point", 12);
+createShapeAt("rectangle", 120, 420, 140, 60);
+createTextAt(150, 440, "Option A", 12);
+createShapeAt("rectangle", 400, 420, 140, 60);
+createTextAt(430, 440, "Option B", 12);
+createShapeAt("circle", 280, 520, 80, 80);
+createTextAt(300, 555, "End", 14);
+createStickyNoteAt(480, 200, "Note", "Add details here...", "#fff3ac");
+}
+
+document.addEventListener("click", (e) => {
+if (!e.target.closest("#shapeSubmenu") && !e.target.closest("#shapeToolButton")) {
+shapeSubmenu.hidden = true;
+}
+});
+
+setScreen("dashboard");
+updateBoardVisibility();
+updateCanvasStatus();
+syncOverlayVisibility();
+filterTemplates("all");
+}());
+</script>
+</body>
+</html>
