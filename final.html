@@ -120,19 +120,21 @@
 <div class="dashboard-grid">
 <article class="surface-card collaborative-card">
 <div>
-<h2>Recently Collaborative</h2>
-<p>Jump back into the brainstorming session with the Brand Team.</p>
+<h2>Live Collaboration</h2>
+<p>Create a room and invite others to collaborate in real-time.</p>
 </div>
-<div class="stacked-avatars">
-<div class="avatar avatar-photo">
-<img src="https://lh3.googleusercontent.com/aida-public/AB6AXuAPp28X9qSz8V0gcEV17eHdTKqo5lRU0VZvh2amQv4trFQbSuXDpgDkoFuz7ulcpGVv8Zz78ooOPKWt2lQj6wtNdTo0gZlr9jaRAZnlGwdrWLBqZKIkZSMV-U-FSNww4kACOpABYtc8MLmpMrawYM8gWGgOL8vFyOqCOkmeQZyS02V5M0XYF9LjDtBRrCpFIw0YG4GWk6tEPQimvj-cuW1AJiCg77GiZ69uTWL4mrSqeCWSpn4i-yPWI6Crt9_qLXydJG7tJjPUuyT3" alt="Team member">
+<button class="button button-tertiary-solid" id="createRoomButton" type="button">Create Room</button>
+</article>
+
+<article class="surface-card join-card">
+<div>
+<h2>Join a Room</h2>
+<p>Enter a room code to join an existing collaboration.</p>
 </div>
-<div class="avatar avatar-photo">
-<img src="https://lh3.googleusercontent.com/aida-public/AB6AXuCpEgObsk8UnJ51Srk0geXYTtAi-SlQ2CYSp6lG-BhVYRDHScoccAl2IXwoMQK0bsZ5El1RhFeXhVSqPHAtDpVNV_eynAfbMmolygKRYqR6NIo6yBEmAaD78-TvTS5NzgZGrUNUBXC5Ds0fZt4gC_iCcvaL_4gKWX9zsWVSPwNtZ7lh5Kdq6xrcMKu9VEemytbwP3NySHySe0lpBkXac-XzbVT64CyUNyFphNxZB7MerNoL6ZqoHn0rbGfhkaURMNzgbqHTLoLN7E0-" alt="Team member">
+<div class="join-room-row">
+<input type="text" id="roomCodeInput" placeholder="Enter room code..." maxlength="8" class="room-code-input">
+<button class="button button-primary" id="joinRoomButton" type="button">Join</button>
 </div>
-<div class="avatar avatar-more">+4</div>
-</div>
-<button class="button button-tertiary-solid" id="resumeSessionButton" type="button">Resume Session</button>
 </article>
 
 <article class="surface-card templates-card">
@@ -225,6 +227,26 @@
 <div class="server-nodes-row" id="nodesRow" hidden>
 <span class="nodes-label">Replicas:</span>
 <span id="nodesText"></span>
+</div>
+</div>
+<div class="room-info-panel" id="roomInfoPanel" hidden>
+<div class="room-title-row">
+<span class="material-symbols-outlined">group</span>
+<span id="roomName">Room</span>
+</div>
+<div class="room-code-row">
+<span class="room-code-label">Code:</span>
+<span class="room-code-value" id="roomCodeValue"></span>
+<button class="copy-code-btn" id="copyCodeBtn" type="button">Copy</button>
+</div>
+<div class="room-link-row">
+<span class="room-link-label">Share:</span>
+<input type="text" id="roomLinkInput" readonly class="room-link-input">
+<button class="copy-link-btn" id="copyLinkBtn" type="button">Copy</button>
+</div>
+<div class="room-participants-row">
+<span class="participants-label">Participants:</span>
+<span id="participantsCount">1</span>
 </div>
 </div>
 <div class="canvas-viewport" id="canvasViewport">
@@ -392,6 +414,29 @@
 <button class="button button-ghost" id="doneShareButton" type="button">Done</button>
 </div>
 </article>
+
+<article class="modal modal-room" id="roomCreatedModal" hidden>
+<div class="modal-header">
+<div>
+<h2>Room Created!</h2>
+<p>Share this code or link with others to collaborate.</p>
+</div>
+<button class="icon-button" id="closeRoomModalButton" type="button" aria-label="Close">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<div class="room-created-content">
+<div class="room-code-display">
+<span class="room-code-big" id="roomCodeBig"></span>
+</div>
+<div class="room-link-display">
+<input type="text" id="roomLinkModalInput" readonly>
+<button class="button button-primary" id="copyRoomLinkBtn" type="button">Copy Link</button>
+</div>
+<p class="room-hint">Share the link or code above with your collaborators.</p>
+<button class="button button-primary-dark" id="startCollaboratingBtn" type="button">Start Collaborating</button>
+</div>
+</article>
 </section>
 
 <input type="file" id="imageUploadInput" accept="image/*" hidden>
@@ -428,11 +473,40 @@ ws: null,
 connected: false,
 strokes: [],
 leaderUrl: null,
-replicas: []
+replicas: [],
+currentRoom: null,
+roomCode: null,
+participants: 1
 };
 
 const WS_URL = 'ws://localhost:8080';
 const GATEWAY_URL = 'http://localhost:8080';
+
+function generateRoomCode() {
+const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let code = '';
+for (let i = 0; i < 6; i++) {
+code += chars.charAt(Math.floor(Math.random() * chars.length));
+}
+return code;
+}
+
+function getRoomFromUrl() {
+const params = new URLSearchParams(window.location.search);
+return params.get('room');
+}
+
+function setRoomUrl(code) {
+const url = new URL(window.location.href);
+url.searchParams.set('room', code);
+window.history.replaceState({}, '', url);
+}
+
+function getShareableLink(code) {
+const url = new URL(window.location.href);
+url.searchParams.set('room', code);
+return url.toString();
+}
 
 async function fetchServerInfo() {
 try {
@@ -468,27 +542,61 @@ nodesText.textContent = '3 nodes (RAFT cluster)';
 }
 }
 
+function showRoomInfo() {
+const roomInfoPanel = document.getElementById('roomInfoPanel');
+const roomCodeValue = document.getElementById('roomCodeValue');
+const roomLinkInput = document.getElementById('roomLinkInput');
+const participantsCount = document.getElementById('participantsCount');
+
+if (roomInfoPanel) roomInfoPanel.hidden = false;
+if (roomCodeValue && state.roomCode) roomCodeValue.textContent = state.roomCode;
+if (roomLinkInput && state.roomCode) roomLinkInput.value = getShareableLink(state.roomCode);
+if (participantsCount) participantsCount.textContent = state.participants;
+}
+
+function hideRoomInfo() {
+const roomInfoPanel = document.getElementById('roomInfoPanel');
+if (roomInfoPanel) roomInfoPanel.hidden = true;
+}
+
+function joinRoom(code) {
+if (!code || code.length < 4) {
+showToast("Please enter a valid room code");
+return;
+}
+state.roomCode = code.toUpperCase();
+state.currentRoom = state.roomCode;
+setRoomUrl(state.roomCode);
+
+setScreen("canvas");
+showRoomInfo();
+showToast("Joined room: " + state.roomCode);
+}
+
 function connectWebSocket() {
-const statusDot = document.getElementById('statusDot');
-const statusText = document.getElementById('statusText');
-const leaderRow = document.getElementById('leaderRow');
-const nodesRow = document.getElementById('nodesRow');
+if (state.ws) return;
+const statusDot = document.getElementById("statusDot");
+const statusText = document.getElementById("statusText");
+const leaderRow = document.getElementById("leaderRow");
+const nodesRow = document.getElementById("nodesRow");
 
 try {
 state.ws = new WebSocket(WS_URL);
 state.ws.onopen = () => {
 state.connected = true;
-showToast('Connected to collaboration server');
+showToast("Connected to collaboration server");
 fetchServerInfo();
+if (state.currentRoom) {
+showRoomInfo();
+}
 };
 state.ws.onclose = () => {
 state.connected = false;
-showToast('Disconnected from server. Reconnecting...');
 if (statusDot) statusDot.classList.remove('connected');
 if (statusText) statusText.textContent = 'Disconnected';
 if (leaderRow) leaderRow.hidden = true;
 if (nodesRow) nodesRow.hidden = true;
-setTimeout(connectWebSocket, 3000);
+hideRoomInfo();
 };
 state.ws.onerror = (err) => {
 console.error('WebSocket error:', err);
@@ -510,7 +618,6 @@ renderStroke(msg.data);
 } catch (e) {
 console.error('WebSocket connection failed:', e);
 if (statusText) statusText.textContent = 'Connection failed';
-setTimeout(connectWebSocket, 3000);
 }
 }
 
@@ -541,8 +648,6 @@ path.setAttribute("d", d);
 }
 drawingLayer.appendChild(path);
 }
-
-connectWebSocket();
 
 const roles = ["Viewer", "Editor", "Commenter"];
 const navLinks = Array.from(document.querySelectorAll(".topnav a[data-view]"));
@@ -687,6 +792,7 @@ card.innerHTML = '<div class="board-preview"><div class="board-preview-placehold
 card.addEventListener("click", () => {
 selectBoard(card, true);
 setScreen("canvas");
+generateNewRoom();
 });
 boardsGrid.insertBefore(card, createBoardCard);
 updateBoardVisibility();
@@ -1229,6 +1335,7 @@ boardCards().forEach((card) => {
 card.addEventListener("click", () => {
 selectBoard(card, true);
 setScreen("canvas");
+generateNewRoom();
 });
 });
 
@@ -1246,17 +1353,7 @@ state.collection = "active";
 setActiveNav("dashboard");
 createBoard("New Board " + state.boardSeed, "Fresh blank board ready for sketching.");
 setScreen("canvas");
-showToast("Blank board created");
-});
-document.getElementById("resumeSessionButton").addEventListener("click", () => {
-const board = boardCards().find((card) => card.dataset.boardTitle === "Branding Moodboard");
-if (board) {
-selectBoard(board, false);
-}
-state.collection = "active";
-setActiveNav("dashboard");
-setScreen("canvas");
-showToast("Resumed Brand Sprint Workshop");
+generateNewRoom();
 });
 document.getElementById("gridViewButton").addEventListener("click", () => setBoardLayout("grid"));
 document.getElementById("listViewButton").addEventListener("click", () => setBoardLayout("list"));
@@ -1267,7 +1364,7 @@ state.collection = "active";
 setActiveNav("dashboard");
 createBoard("Untitled Board " + state.boardSeed, "Fresh blank board ready for sketching.");
 setScreen("canvas");
-showToast("New board added");
+generateNewRoom();
 });
 document.getElementById("zoomOutButton").addEventListener("click", () => {
 state.zoom = Math.max(0.25, state.zoom * 0.9);
@@ -1307,9 +1404,31 @@ createBoard(card.dataset.templateName + " Board", "Created from the " + card.dat
 closeOverlay();
 setScreen("canvas");
 applyTemplate(card.dataset.templateName);
-showToast(card.dataset.templateName + " template applied");
+generateNewRoom();
 });
 });
+
+function createRoomForBoard() {
+state.roomCode = generateRoomCode();
+state.currentRoom = state.roomCode;
+setRoomUrl(state.roomCode);
+
+const roomCodeBig = document.getElementById("roomCodeBig");
+const roomLinkModalInput = document.getElementById("roomLinkModalInput");
+const roomCreatedModal = document.getElementById("roomCreatedModal");
+
+if (roomCodeBig) roomCodeBig.textContent = state.roomCode;
+if (roomLinkModalInput) roomLinkModalInput.value = getShareableLink(state.roomCode);
+if (roomCreatedModal) roomCreatedModal.hidden = false;
+overlayStack.hidden = false;
+}
+
+function generateNewRoom() {
+state.roomCode = generateRoomCode();
+state.currentRoom = state.roomCode;
+setRoomUrl(state.roomCode);
+showRoomInfo();
+}
 
 function applyTemplate(templateName) {
 clearCanvas();
@@ -1452,13 +1571,83 @@ createTextAt(300, 555, "End", 14);
 createStickyNoteAt(480, 200, "Note", "Add details here...", "#fff3ac");
 }
 
+document.getElementById("createRoomButton").addEventListener("click", () => {
+state.boardSeed += 1;
+state.collection = "active";
+setActiveNav("dashboard");
+createBoard("Collaboration Room " + state.boardSeed, "Real-time collaboration board.");
+createRoomForBoard();
+});
+
+document.getElementById("joinRoomButton").addEventListener("click", () => {
+const codeInput = document.getElementById("roomCodeInput");
+const code = codeInput ? codeInput.value.trim() : '';
+joinRoom(code);
+});
+
+document.getElementById("roomCodeInput").addEventListener("keypress", (e) => {
+if (e.key === "Enter") {
+const code = e.target.value.trim();
+joinRoom(code);
+}
+});
+
+document.getElementById("closeRoomModalButton").addEventListener("click", () => {
+const roomCreatedModal = document.getElementById("roomCreatedModal");
+if (roomCreatedModal) roomCreatedModal.hidden = true;
+overlayStack.hidden = true;
+setScreen("canvas");
+showRoomInfo();
+});
+
+document.getElementById("copyRoomLinkBtn").addEventListener("click", () => {
+const roomLinkModalInput = document.getElementById("roomLinkModalInput");
+if (roomLinkModalInput) {
+navigator.clipboard.writeText(roomLinkModalInput.value);
+showToast("Link copied to clipboard");
+}
+});
+
+document.getElementById("startCollaboratingBtn").addEventListener("click", () => {
+const roomCreatedModal = document.getElementById("roomCreatedModal");
+if (roomCreatedModal) roomCreatedModal.hidden = true;
+overlayStack.hidden = true;
+setScreen("canvas");
+showRoomInfo();
+showToast("Room created! Share the code to invite others.");
+});
+
+document.getElementById("copyCodeBtn").addEventListener("click", () => {
+if (state.roomCode) {
+navigator.clipboard.writeText(state.roomCode);
+showToast("Code copied: " + state.roomCode);
+}
+});
+
+document.getElementById("copyLinkBtn").addEventListener("click", () => {
+const roomLinkInput = document.getElementById("roomLinkInput");
+if (roomLinkInput) {
+navigator.clipboard.writeText(roomLinkInput.value);
+showToast("Link copied to clipboard");
+}
+});
+
 document.addEventListener("click", (e) => {
 if (!e.target.closest("#shapeSubmenu") && !e.target.closest("#shapeToolButton")) {
 shapeSubmenu.hidden = true;
 }
 });
 
+const urlRoom = getRoomFromUrl();
+if (urlRoom) {
+state.roomCode = urlRoom;
+state.currentRoom = urlRoom;
+setScreen("canvas");
+showRoomInfo();
+showToast("Joined room: " + urlRoom);
+} else {
 setScreen("dashboard");
+}
 updateBoardVisibility();
 updateCanvasStatus();
 syncOverlayVisibility();
