@@ -242,6 +242,21 @@ opacity: 1;
 pointer-events: auto;
 }
 
+body.view-canvas .topbar {
+display: none;
+}
+
+body.view-canvas .canvas-panel {
+position: fixed;
+inset: 0;
+}
+
+body.view-canvas #backToDashboardButton {
+margin-top: auto;
+border-top: 1px solid var(--surface-high);
+padding-top: 16px;
+}
+
 .tool-button {
   display: flex;
   flex-direction: column;

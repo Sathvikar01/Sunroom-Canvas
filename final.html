@@ -102,6 +102,10 @@
 <span class="material-symbols-outlined">pan_tool</span>
 <span>Hand</span>
 </button>
+<button class="tool-button" id="backToDashboardButton" type="button">
+<span class="material-symbols-outlined">arrow_back</span>
+<span>Back</span>
+</button>
 </aside>
 
 <main class="workspace">
@@ -1252,6 +1256,11 @@ state.selectedItem = null;
 showToast("Item deleted");
 }
 }
+if (e.key === "Escape" && state.screen === "canvas") {
+e.preventDefault();
+setScreen("dashboard");
+hideRoomInfo();
+}
 });
 
 document.addEventListener("keyup", (e) => {
@@ -1346,7 +1355,11 @@ document.getElementById("exploreTemplatesButton").addEventListener("click", () =
 document.getElementById("settingsButton").addEventListener("click", () => showToast("Studio settings: use zoom controls or the toolbar to adjust the canvas."));
 document.getElementById("helpButton").addEventListener("click", () => showToast("Tip: search boards, switch tools, and use + to add items."));
 document.getElementById("canvasSettingsButton").addEventListener("click", () => showToast("Canvas settings: use tool selection and zoom controls."));
-document.getElementById("canvasHelpButton").addEventListener("click", () => showToast("Tip: Space+drag to pan, scroll to zoom. Press Delete to remove selected item."));
+document.getElementById("canvasHelpButton").addEventListener("click", () => showToast("Tip: Space+drag to pan, scroll to zoom. Press Delete to remove selected item. Press Escape to go back."));
+document.getElementById("backToDashboardButton").addEventListener("click", () => {
+setScreen("dashboard");
+hideRoomInfo();
+});
 document.getElementById("newBoardButton").addEventListener("click", () => {
 state.boardSeed += 1;
 state.collection = "active";
