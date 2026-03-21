@@ -352,19 +352,19 @@ async function createAppServer() {
   });
 
   app.use(express.json({ limit: "25mb" }));
-  app.use("/client", express.static(path.join(config.cwd, "client")));
+  app.use("/client", express.static(path.join(config.staticDir, "client")));
   app.use("/assets", express.static(path.join(config.dataDir, "assets")));
   app.get("/final.css", (req, res) => {
-    res.sendFile(path.join(config.cwd, "final.css"));
+    res.sendFile(path.join(config.staticDir, "final.css"));
   });
   app.get("/final.html", (req, res) => {
-    res.sendFile(path.join(config.cwd, "final.html"));
+    res.sendFile(path.join(config.staticDir, "final.html"));
   });
   app.get("/index.html", (req, res) => {
-    res.sendFile(path.join(config.cwd, "index.html"));
+    res.sendFile(path.join(config.staticDir, "index.html"));
   });
   app.get("/", (req, res) => {
-    res.sendFile(path.join(config.cwd, "index.html"));
+    res.sendFile(path.join(config.staticDir, "index.html"));
   });
 
   app.get("/api/boards", async (req, res, next) => {
