@@ -243,6 +243,14 @@ async function createAppServer() {
   const server = http.createServer(app);
   const webSocketServer = new WebSocketServer({ server, path: "/ws" });
 
+  webSocketServer.on("error", (err) => {
+    if (err.code === "EADDRINUSE") {
+      // Ignored here because the HTTP server's error handler in listen() will catch and retry it.
+      return;
+    }
+    console.error("[sunroom] WebSocketServer error:", err);
+  });
+
   const sockets = new Set();
   const boardSockets = new Map();
 
@@ -1004,8 +1012,19 @@ async function createAppServer() {
   });
 
   async function listen() {
-    await new Promise((resolve) => {
-      server.listen(config.port, config.host, resolve);
+    await new Promise((resolve, reject) => {
+      server.on("error", (err) => {
+        if (err.code === "EADDRINUSE") {
+          console.warn(`[sunroom] Port ${config.port} is in use, retrying on ${config.port + 1}...`);
+          config.port += 1;
+          config.publicOrigin = config.publicOrigin.replace(/:\d+$/, `:${config.port}`);
+          server.listen(config.port, config.host);
+        } else {
+          reject(err);
+        }
+      });
+      server.on("listening", resolve);
+      server.listen(config.port, config.host);
     });
     return {
       app,
