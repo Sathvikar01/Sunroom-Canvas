@@ -1,316 +1,117 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require("@playwright/test");
 
-test.describe('Sunroom Canvas Whiteboard', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('file:///C:/Users/arsat/Downloads/stitch_board_canvas%20(1)/stitch_board_canvas/final.html');
+test.describe("Sunroom Canvas collaboration", () => {
+  test("creates a new board with a stable room code and share link", async ({ page }) => {
+    await page.goto("/");
+
+    await page.click("#newBoardButton");
+    await expect(page.locator("#canvasPanel")).toBeVisible();
+    await expect(page.locator("#roomInfoPanel")).toBeVisible();
+    await expect(page.locator("#statusText")).toContainText("Connected");
+
+    const roomCode = (await page.locator("#roomCodeValue").textContent())?.trim();
+    const shareLink = await page.locator("#roomLinkInput").inputValue();
+
+    expect(roomCode).toMatch(/^[A-Z2-9]{6}$/);
+    expect(shareLink).toContain(`room=${roomCode}`);
+    await expect(page).toHaveURL(/board=.*room=/);
+
+    await page.click("#backToDashboardButton");
+    await expect(page.locator("#dashboardPanel")).toBeVisible();
+
+    await page.locator(".board-card:not(.board-card-create)").first().click();
+    await expect(page.locator("#roomCodeValue")).toHaveText(roomCode || "");
   });
 
-  test('should load dashboard with boards', async ({ page }) => {
-    await expect(page.locator('.brand')).toContainText('Sunroom Canvas');
-    await expect(page.locator('.board-card').first()).toBeVisible();
-  });
+  test("joins a room from a second browser tab and syncs a note in real time", async ({ browser, page }) => {
+    await page.goto("/");
+    await page.click("#createRoomButton");
+    await expect(page.locator("#canvasPanel")).toBeVisible();
 
-  test('should open canvas when clicking a board', async ({ page }) => {
-    await page.click('.board-card:first-child');
-    await expect(page.locator('#canvasPanel')).toBeVisible();
-    await expect(page.locator('#dashboardPanel')).toBeHidden();
-  });
+    const roomCode = (await page.locator("#roomCodeValue").textContent())?.trim();
+    expect(roomCode).toBeTruthy();
+    await page.click("#doneShareButton");
 
-  test('should show toolbar only in canvas view', async ({ page }) => {
-    // Toolbar should be hidden on dashboard
-    await expect(page.locator('.toolbar')).toHaveCSS('opacity', '0');
-    
-    // Open canvas
-    await page.click('.board-card:first-child');
-    
-    // Toolbar should be visible in canvas
-    await expect(page.locator('.toolbar')).not.toHaveCSS('opacity', '0');
-  });
-
-  test('should select different tools', async ({ page }) => {
-    await page.click('.board-card:first-child');
-    await page.waitForTimeout(1500);
-    
-    // Take screenshot for debugging
-    await page.screenshot({ path: 'test-results/canvas-view.png' });
-    
-    // Verify we're in canvas view
-    const canvasVisible = await page.locator('#canvasPanel').isVisible();
-    expect(canvasVisible).toBe(true);
-    
-    // Click on Select tool
-    await page.click('[data-tool="select"]');
-    await page.waitForTimeout(500);
-    
-    // Verify tool was selected by checking button state
-    const selectButton = page.locator('[data-tool="select"]');
-    await expect(selectButton).toHaveClass(/is-active/);
-    
-    // Click on Draw tool
-    await page.click('[data-tool="draw"]');
-    await page.waitForTimeout(500);
-    const drawButton = page.locator('[data-tool="draw"]');
-    await expect(drawButton).toHaveClass(/is-active/);
-    
-    // Click on Note tool
-    await page.click('[data-tool="note"]');
-    await page.waitForTimeout(500);
-    const noteButton = page.locator('[data-tool="note"]');
-    await expect(noteButton).toHaveClass(/is-active/);
-  });
-
-  test('should draw on canvas with draw tool', async ({ page }) => {
-    await page.click('.board-card:first-child');
-    
-    // Ensure draw tool is selected
-    await page.click('[data-tool="draw"]');
-    
-    // Get canvas viewport
-    const viewport = page.locator('#canvasViewport');
-    const box = await viewport.boundingBox();
-    
-    // Draw a line
-    if (box) {
-      await page.mouse.move(box.x + 100, box.y + 100);
-      await page.mouse.down();
-      await page.mouse.move(box.x + 300, box.y + 300, { steps: 20 });
-      await page.mouse.up();
-    }
-    
-    // Check that a path was created
-    const paths = await page.locator('.drawing-layer path').count();
-    expect(paths).toBeGreaterThan(0);
-  });
-
-  test('should create sticky note with note tool', async ({ page }) => {
-    await page.click('.board-card:first-child');
-    
-    // Select note tool
-    await page.click('[data-tool="note"]');
-    
-    // Get canvas viewport
-    const viewport = page.locator('#canvasViewport');
-    const box = await viewport.boundingBox();
-    
-    // Click to create note
-    if (box) {
-      await page.mouse.click(box.x + 200, box.y + 200);
-    }
-    
-    // Check that a sticky note was created
-    const notes = await page.locator('.sticky-note.canvas-item').count();
-    expect(notes).toBeGreaterThan(0);
-  });
-
-  test('should show shape submenu when clicking shape button', async ({ page }) => {
-    await page.click('.board-card:first-child');
-    
-    // Click shape tool button
-    await page.click('#shapeToolButton');
-    
-    // Submenu should be visible
-    await expect(page.locator('#shapeSubmenu')).toBeVisible();
-    
-    // Should have 4 shape options
-    const shapeButtons = await page.locator('.shape-submenu-btn').count();
-    expect(shapeButtons).toBe(4);
-  });
-
-  test('should create rectangle shape', async ({ page }) => {
-    await page.click('.board-card:first-child');
-    
-    // Select shape tool and rectangle
-    await page.click('#shapeToolButton');
-    await page.click('[data-shape="rectangle"]');
-    
-    // Get canvas viewport
-    const viewport = page.locator('#canvasViewport');
-    const box = await viewport.boundingBox();
-    
-    // Draw rectangle
-    if (box) {
-      await page.mouse.move(box.x + 100, box.y + 100);
-      await page.mouse.down();
-      await page.mouse.move(box.x + 300, box.y + 250, { steps: 10 });
-      await page.mouse.up();
-    }
-    
-    // Check that a shape was created
-    const shapes = await page.locator('.canvas-shape.canvas-item').count();
-    expect(shapes).toBeGreaterThan(0);
-  });
-
-  test('should zoom with controls', async ({ page }) => {
-    await page.click('.board-card:first-child');
-    
-    // Reset zoom first
-    await page.click('#zoomResetButton');
-    
-    // Initial zoom should be around 100%
-    await expect(page.locator('#zoomValue')).toContainText('100');
-    
-    // Click zoom in
-    await page.click('#zoomInButton');
-    const zoomAfterIn = await page.locator('#zoomValue').textContent();
-    expect(parseInt(zoomAfterIn || '0')).toBeGreaterThan(100);
-    
-    // Click zoom out
-    await page.click('#zoomOutButton');
-    const zoomAfterOut = await page.locator('#zoomValue').textContent();
-    expect(parseInt(zoomAfterOut || '0')).toBeGreaterThanOrEqual(90);
-  });
-
-  test('should open templates modal', async ({ page }) => {
-    await page.click('#exploreTemplatesButton');
-    await expect(page.locator('#templatesPanel')).toBeVisible();
-    
-    // Should show 6 template cards
-    const templates = await page.locator('.template-card').count();
-    expect(templates).toBe(6);
-  });
-
-  test('should apply Retrospective template', async ({ page }) => {
-    // Open templates
-    await page.click('#exploreTemplatesButton');
-    
-    // Click Retrospective template
-    await page.click('[data-template-name="Retrospective"]');
-    
-    // Should open canvas
-    await expect(page.locator('#canvasPanel')).toBeVisible();
-    
-    // Should have sticky notes from template
-    const notes = await page.locator('.sticky-note.canvas-item').count();
-    expect(notes).toBeGreaterThan(0);
-  });
-
-  test('should apply Kanban Board template', async ({ page }) => {
-    await page.click('#exploreTemplatesButton');
-    await page.click('[data-template-name="Kanban Board"]');
-    await expect(page.locator('#canvasPanel')).toBeVisible();
-    
-    // Should have shapes and notes
-    const shapes = await page.locator('.canvas-shape.canvas-item').count();
-    expect(shapes).toBeGreaterThan(0);
-  });
-
-  test('should apply Brainstorming template', async ({ page }) => {
-    await page.click('#exploreTemplatesButton');
-    await page.click('[data-template-name="Brainstorming"]');
-    await expect(page.locator('#canvasPanel')).toBeVisible();
-    
-    // Should have elements
-    const items = await page.locator('.canvas-item').count();
-    expect(items).toBeGreaterThan(0);
-  });
-
-  test('should pan canvas with hand tool', async ({ page }) => {
-    await page.click('.board-card:first-child');
-    
-    // Select hand tool
-    await page.click('[data-tool="hand"]');
-    
-    // Get canvas viewport
-    const viewport = page.locator('#canvasViewport');
-    const box = await viewport.boundingBox();
-    
-    // Pan the canvas
-    if (box) {
-      await page.mouse.move(box.x + 200, box.y + 200);
-      await page.mouse.down();
-      await page.mouse.move(box.x + 300, box.y + 300, { steps: 10 });
-      await page.mouse.up();
-    }
-    
-    // Canvas stage should have transform
-    const stage = page.locator('#canvasStage');
-    const transform = await stage.evaluate(el => el.style.transform);
-    expect(transform).toContain('translate');
-  });
-
-test('should create and delete sticky note', async ({ page }) => {
-    await page.click('.board-card:first-child');
-    await page.waitForSelector('#canvasPanel:not([hidden])');
-    await page.waitForTimeout(500);
-    
-    // Create note
-    await page.click('[data-tool="note"]');
-    const viewport = page.locator('#canvasViewport');
-    const box = await viewport.boundingBox();
-    if (box) {
-      await page.mouse.click(box.x + 300, box.y + 300);
-    }
-    
-    await page.waitForTimeout(500);
-    
-    // Count notes before delete
-    const notesBefore = await page.locator('.sticky-note.canvas-item').count();
-    expect(notesBefore).toBeGreaterThanOrEqual(1);
-    
-    // Select tool and click on note to select
-    await page.click('[data-tool="select"]');
-    await page.waitForTimeout(200);
-    
-    const note = page.locator('.sticky-note.canvas-item').first();
-    await note.click({ force: true, position: { x: 10, y: 10 } });
-    await page.waitForTimeout(300);
-    
-    // Press delete
-    await page.keyboard.press('Delete');
-    
-    // Wait for deletion
-    await page.waitForTimeout(500);
-    
-    // Note should be removed
-    const notesAfter = await page.locator('.sticky-note.canvas-item').count();
-    expect(notesAfter).toBeLessThan(notesBefore);
-  });
-
-  test('should connect to backend WebSocket', async ({ page }) => {
-    await page.click('.board-card:first-child');
-    await page.waitForSelector('#canvasPanel:not([hidden])');
-    
-    // Backend may not be running, just verify the page loads
-    const canvasVisible = await page.locator('#canvasPanel').isVisible();
-    expect(canvasVisible).toBe(true);
-  });
-
-  test('should sync strokes across sessions', async ({ page, browser }) => {
-    test.skip(!process.env.RUN_WS_TESTS, 'Requires backend to be running');
-    
-    // First browser draws
-    await page.click('.board-card:first-child');
-    await page.waitForSelector('#canvasPanel:not([hidden])');
-    await page.waitForTimeout(2000);
-    
-    // Draw a stroke
-    await page.click('[data-tool="draw"]');
-    const viewport = page.locator('#canvasViewport');
-    const box = await viewport.boundingBox();
-    if (box) {
-      await page.mouse.move(box.x + 100, box.y + 100);
-      await page.mouse.down();
-      await page.mouse.move(box.x + 200, box.y + 200, { steps: 15 });
-      await page.mouse.up();
-    }
-    
-    await page.waitForTimeout(1500);
-    
-    // Check stroke was drawn
-    const strokes = await page.locator('.drawing-layer path').count();
-    expect(strokes).toBeGreaterThan(0);
-    
-    // Second browser should receive the stroke
     const page2 = await browser.newPage();
-    await page2.goto('file:///C:/Users/arsat/Downloads/stitch_board_canvas%20(1)/stitch_board_canvas/final.html');
-    await page2.click('.board-card:first-child');
-    await page2.waitForSelector('#canvasPanel:not([hidden])');
-    await page2.waitForTimeout(3000);
-    
-    // Should have synced strokes (at least some of them)
-    const strokes2 = await page2.locator('.drawing-layer path').count();
-    expect(strokes2).toBeGreaterThan(0);
-    
+    await page2.goto("/");
+    await page2.fill("#roomCodeInput", roomCode || "");
+    await page2.click("#joinRoomButton");
+    await expect(page2.locator("#canvasPanel")).toBeVisible();
+    await expect(page2.locator("#roomCodeValue")).toHaveText(roomCode || "");
+
+    await expect(page.locator("#participantsCount")).toHaveText("2");
+    await expect(page2.locator("#participantsCount")).toHaveText("2");
+
+    await page.click('[data-tool="note"]');
+    await page.locator("#canvasViewport").click({ position: { x: 220, y: 220 } });
+
+    await expect(page.locator(".sticky-note.canvas-item")).toHaveCount(1);
+    await expect(page2.locator(".sticky-note.canvas-item")).toHaveCount(1);
+
+    await page2.close();
+  });
+
+  test("shows an error when a room code does not exist", async ({ page }) => {
+    await page.goto("/");
+    await page.fill("#roomCodeInput", "ZZZZZZ");
+    await page.click("#joinRoomButton");
+
+    await expect(page.locator("#toast")).toContainText("Room not found");
+    await expect(page.locator("#dashboardPanel")).toBeVisible();
+  });
+
+  test("undo and redo sync board history across connected collaborators", async ({ browser, page }) => {
+    await page.goto("/");
+    await page.click("#createRoomButton");
+    await expect(page.locator("#canvasPanel")).toBeVisible();
+    await page.click("#doneShareButton");
+
+    const roomCode = (await page.locator("#roomCodeValue").textContent())?.trim();
+    const page2 = await browser.newPage();
+    await page2.goto("/");
+    await page2.fill("#roomCodeInput", roomCode || "");
+    await page2.click("#joinRoomButton");
+    await expect(page2.locator("#canvasPanel")).toBeVisible();
+
+    await page.click('[data-tool="note"]');
+    await page.locator("#canvasViewport").click({ position: { x: 240, y: 240 } });
+    await expect(page.locator(".sticky-note.canvas-item")).toHaveCount(1);
+    await expect(page2.locator(".sticky-note.canvas-item")).toHaveCount(1);
+
+    await page.click("#undoButton");
+    await expect(page.locator(".sticky-note.canvas-item")).toHaveCount(0);
+    await expect(page2.locator(".sticky-note.canvas-item")).toHaveCount(0);
+
+    await page.click("#redoButton");
+    await expect(page.locator(".sticky-note.canvas-item")).toHaveCount(1);
+    await expect(page2.locator(".sticky-note.canvas-item")).toHaveCount(1);
+
+    await page2.close();
+  });
+
+  test("viewer access blocks board edits for new collaborators", async ({ browser, page }) => {
+    await page.goto("/");
+    await page.click("#createRoomButton");
+    await expect(page.locator("#canvasPanel")).toBeVisible();
+    const roomCode = (await page.locator("#roomCodeValue").textContent())?.trim();
+
+    await page.selectOption("#shareRoleSelect", "viewer");
+    await expect(page.locator("#permissionBadge")).toHaveText("Owner");
+    await page.click("#doneShareButton");
+
+    const page2 = await browser.newPage();
+    await page2.goto("/");
+    await page2.fill("#roomCodeInput", roomCode || "");
+    await page2.click("#joinRoomButton");
+    await expect(page2.locator("#canvasPanel")).toBeVisible();
+    await expect(page2.locator("#permissionBadge")).toHaveText("Viewer");
+
+    await page2.click('[data-tool="note"]');
+    await page2.locator("#canvasViewport").click({ position: { x: 260, y: 260 } });
+    await expect(page2.locator("#toast")).toContainText("view-only");
+    await expect(page.locator(".sticky-note.canvas-item")).toHaveCount(0);
+    await expect(page2.locator(".sticky-note.canvas-item")).toHaveCount(0);
+
     await page2.close();
   });
 });

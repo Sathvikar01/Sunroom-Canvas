@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sunroom Canvas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@200..700,0..1" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23e19b53'/%3E%3Cpath d='M18 34c0-10 7-16 16-16 8 0 13 4 15 10h-9c-1-2-3-3-6-3-5 0-8 4-8 9 0 6 3 10 9 10 3 0 6-1 8-3l5 6c-4 3-8 5-14 5-10 0-16-7-16-18Z' fill='%23fff7ef'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/final.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar glass-pill">
+      <div class="brand-group">
+        <div class="brand">Sunroom Canvas</div>
+        <nav class="topnav">
+          <a href="#" class="is-active" data-view="dashboard">Dashboard</a>
+          <a href="#" data-view="templates">Templates</a>
+          <a href="#" data-view="archives">Archives</a>
+        </nav>
+      </div>
+
+      <div class="topbar-actions topbar-actions-dashboard" id="dashboardTopbarActions">
+        <button class="button button-primary" id="newBoardButton" type="button">+ New Board</button>
+        <button class="icon-button" id="settingsButton" type="button" aria-label="Settings">
+          <span class="material-symbols-outlined">settings</span>
+        </button>
+        <button class="icon-button" id="helpButton" type="button" aria-label="Help">
+          <span class="material-symbols-outlined">help</span>
+        </button>
+        <div class="avatar avatar-initials" id="profileAvatar">SC</div>
+      </div>
+
+      <div class="topbar-actions topbar-actions-canvas" id="canvasTopbarActions" hidden>
+        <div class="stacked-avatars topbar-presence" id="topbarPresenceList"></div>
+        <span class="role-pill" id="permissionBadge">Editor</span>
+        <button class="button button-ghost" id="saveTemplateButton" type="button">Save Template</button>
+        <button class="icon-button" id="historyButton" type="button" aria-label="Open history">
+          <span class="material-symbols-outlined">history</span>
+        </button>
+        <button class="icon-button" id="undoButton" type="button" aria-label="Undo">
+          <span class="material-symbols-outlined">undo</span>
+        </button>
+        <button class="icon-button" id="redoButton" type="button" aria-label="Redo">
+          <span class="material-symbols-outlined">redo</span>
+        </button>
+        <button class="button button-primary" id="openShareButton" type="button">Share</button>
+        <button class="icon-button" id="canvasSettingsButton" type="button" aria-label="Settings">
+          <span class="material-symbols-outlined">settings</span>
+        </button>
+        <button class="icon-button" id="canvasHelpButton" type="button" aria-label="Help">
+          <span class="material-symbols-outlined">help</span>
+        </button>
+      </div>
+    </header>
+
+    <aside class="toolbar glass-pill" id="toolbar">
+      <button class="tool-button" data-tool="select" data-label="Select" type="button">
+        <span class="material-symbols-outlined">near_me</span>
+        <span>Select</span>
+      </button>
+      <button class="tool-button is-active" data-tool="draw" data-label="Draw" type="button">
+        <span class="material-symbols-outlined">draw</span>
+        <span>Draw</span>
+      </button>
+      <button class="tool-button" data-tool="note" data-label="Note" type="button">
+        <span class="material-symbols-outlined">description</span>
+        <span>Note</span>
+      </button>
+      <div class="shape-submenu" id="shapeSubmenu" hidden>
+        <button class="tool-button shape-submenu-btn is-active" data-tool="shape" data-shape="rectangle" data-label="Rectangle" type="button">
+          <span class="material-symbols-outlined">rectangle</span>
+          <span>Rectangle</span>
+        </button>
+        <button class="tool-button shape-submenu-btn" data-tool="shape" data-shape="circle" data-label="Circle" type="button">
+          <span class="material-symbols-outlined">circle</span>
+          <span>Circle</span>
+        </button>
+        <button class="tool-button shape-submenu-btn" data-tool="shape" data-shape="arrow" data-label="Arrow" type="button">
+          <span class="material-symbols-outlined">arrow_right_alt</span>
+          <span>Arrow</span>
+        </button>
+        <button class="tool-button shape-submenu-btn" data-tool="shape" data-shape="line" data-label="Line" type="button">
+          <span class="material-symbols-outlined">horizontal_rule</span>
+          <span>Line</span>
+        </button>
+      </div>
+      <button class="tool-button" data-tool="shape" data-label="Shape" type="button" id="shapeToolButton">
+        <span class="material-symbols-outlined">category</span>
+        <span>Shape</span>
+      </button>
+      <button class="tool-button" data-tool="image" data-label="Image" type="button">
+        <span class="material-symbols-outlined">image</span>
+        <span>Image</span>
+      </button>
+      <button class="tool-button" data-tool="text" data-label="Text" type="button">
+        <span class="material-symbols-outlined">title</span>
+        <span>Text</span>
+      </button>
+      <button class="tool-button" data-tool="hand" data-label="Hand" type="button" id="handToolButton">
+        <span class="material-symbols-outlined">pan_tool</span>
+        <span>Hand</span>
+      </button>
+      <button class="tool-button" id="backToDashboardButton" type="button">
+        <span class="material-symbols-outlined">arrow_back</span>
+        <span>Back</span>
+      </button>
+    </aside>
+
+    <main class="workspace">
+      <section class="dashboard-panel" id="dashboardPanel">
+        <div class="dashboard-header">
+          <div class="dashboard-copy">
+            <h1 id="heroTitle">Your Sunroom Canvas</h1>
+            <p class="hero-copy" id="heroCopy">Create a board, share its code, and collaborate across your RAFT-backed cluster in real time.</p>
+          </div>
+          <label class="search-pill dashboard-search" for="boardSearchInput">
+            <span class="material-symbols-outlined">search</span>
+            <input id="boardSearchInput" type="text" placeholder="Search boards...">
+          </label>
+        </div>
+
+        <div class="dashboard-grid">
+          <article class="surface-card collaborative-card">
+            <div>
+              <h2>Live Collaboration</h2>
+              <p>Create a room, get a stable link, and bring others in instantly.</p>
+            </div>
+            <button class="button button-tertiary-solid" id="createRoomButton" type="button">Create Room</button>
+          </article>
+
+          <article class="surface-card join-card">
+            <div>
+              <h2>Join a Room</h2>
+              <p>Enter a room code to jump into an existing board.</p>
+            </div>
+            <div class="join-room-row">
+              <input type="text" id="roomCodeInput" placeholder="Enter room code..." maxlength="8" class="room-code-input">
+              <button class="button button-primary" id="joinRoomButton" type="button">Join</button>
+            </div>
+          </article>
+
+          <article class="surface-card templates-card">
+            <h2>New Template</h2>
+            <p>Start from a ready-made board and share it right away.</p>
+            <div class="template-miniature">
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+            <button class="button button-outline card-button" id="exploreTemplatesButton" type="button">Explore Gallery</button>
+          </article>
+        </div>
+
+        <section class="boards-section">
+          <div class="section-heading">
+            <div>
+              <h2 id="boardHeading">Saved Boards</h2>
+              <p class="section-copy" id="boardMeta">Loading boards...</p>
+            </div>
+            <div class="view-toggle">
+              <button class="icon-button is-soft" id="gridViewButton" type="button" aria-label="Grid view">
+                <span class="material-symbols-outlined">grid_view</span>
+              </button>
+              <button class="icon-button" id="listViewButton" type="button" aria-label="List view">
+                <span class="material-symbols-outlined">view_list</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="boards-grid" id="boardsGrid">
+            <button class="board-card board-card-create" id="createBoardCard" type="button">
+              <div class="create-icon">
+                <span class="material-symbols-outlined">add</span>
+              </div>
+              <h3>Create New Board</h3>
+              <p>Start from scratch</p>
+            </button>
+          </div>
+          <p class="empty-state" id="boardEmptyState" hidden>No boards match your current search.</p>
+        </section>
+      </section>
+
+      <section class="canvas-panel" id="canvasPanel" hidden>
+        <div class="canvas-grid" id="canvasGrid"></div>
+
+        <div class="server-info-panel" id="serverInfoPanel">
+          <div class="server-status-row">
+            <span class="status-dot" id="statusDot"></span>
+            <span id="statusText">Connecting...</span>
+          </div>
+          <div class="server-leader-row" id="leaderRow" hidden>
+            <span class="material-symbols-outlined leader-icon">dns</span>
+            <span id="leaderText"></span>
+          </div>
+          <div class="server-nodes-row" id="nodesRow" hidden>
+            <span class="nodes-label">Replicas:</span>
+            <span id="nodesText"></span>
+          </div>
+        </div>
+
+        <div class="room-info-panel" id="roomInfoPanel" hidden>
+          <div class="room-title-row">
+            <span class="material-symbols-outlined">group</span>
+            <span id="roomName">Room</span>
+          </div>
+          <div class="room-code-row">
+            <span class="room-code-label">Code:</span>
+            <span class="room-code-value" id="roomCodeValue"></span>
+            <button class="copy-code-btn" id="copyCodeBtn" type="button">Copy</button>
+          </div>
+          <div class="room-link-row">
+            <span class="room-link-label">Share:</span>
+            <input type="text" id="roomLinkInput" readonly class="room-link-input">
+            <button class="copy-link-btn" id="copyLinkBtn" type="button">Copy</button>
+          </div>
+          <div class="room-participants-row">
+            <span class="participants-label">Participants:</span>
+            <span id="participantsCount">0</span>
+          </div>
+        </div>
+
+        <div class="canvas-viewport" id="canvasViewport">
+          <div class="canvas-stage" id="canvasStage">
+            <svg class="drawing-layer" id="drawingLayer"></svg>
+          </div>
+        </div>
+
+        <div class="zoom-controls glass-pill">
+          <button class="icon-button" id="zoomOutButton" type="button" aria-label="Zoom out">
+            <span class="material-symbols-outlined">remove</span>
+          </button>
+          <span id="zoomValue">100%</span>
+          <button class="icon-button" id="zoomInButton" type="button" aria-label="Zoom in">
+            <span class="material-symbols-outlined">add</span>
+          </button>
+          <button class="icon-button" id="zoomResetButton" type="button" aria-label="Reset zoom">
+            <span class="material-symbols-outlined">fit_screen</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <section class="overlay-stack" id="overlayStack" aria-label="Connected dialogs" hidden>
+      <article class="modal modal-templates" id="templatesPanel" hidden>
+        <div class="modal-header">
+          <div>
+            <h2>Pick a template</h2>
+            <p>Kickstart a new shared board with a starter layout.</p>
+          </div>
+          <button class="icon-button" id="closeTemplatesButton" type="button" aria-label="Close templates">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        <div class="chip-row">
+          <button class="chip chip-active" data-template-filter="all" type="button">All Templates</button>
+          <button class="chip" data-template-filter="agile" type="button">Agile</button>
+          <button class="chip" data-template-filter="ideation" type="button">Ideation</button>
+          <button class="chip" data-template-filter="planning" type="button">Planning</button>
+          <button class="chip" data-template-filter="custom" type="button">Saved by you</button>
+        </div>
+
+        <div class="template-grid" id="templateGrid">
+          <button class="template-card" data-template-name="Retrospective" data-template-category="agile" type="button">
+            <div class="template-visual retro"></div>
+            <h3>Retrospective</h3>
+            <p>Reflect on wins, blockers, and next steps.</p>
+          </button>
+          <button class="template-card" data-template-name="Kanban Board" data-template-category="agile" type="button">
+            <div class="template-visual kanban"></div>
+            <h3>Kanban Board</h3>
+            <p>Organize work visually in columns.</p>
+          </button>
+          <button class="template-card" data-template-name="Brainstorming" data-template-category="ideation" type="button">
+            <div class="template-visual brainstorm"></div>
+            <h3>Brainstorming</h3>
+            <p>Scatter ideas freely, then sort them later.</p>
+          </button>
+          <button class="template-card" data-template-name="User Journey" data-template-category="planning" type="button">
+            <div class="template-visual journey"></div>
+            <h3>User Journey</h3>
+            <p>Map the path from entry point to outcome.</p>
+          </button>
+          <button class="template-card" data-template-name="Flowchart" data-template-category="planning" type="button">
+            <div class="template-visual flow"></div>
+            <h3>Flowchart</h3>
+            <p>Describe systems, decisions, and handoffs.</p>
+          </button>
+          <button class="template-card" data-template-name="Blank Canvas" data-template-category="ideation" type="button">
+            <div class="template-visual blank"></div>
+            <h3>Blank Canvas</h3>
+            <p>No rules, just a fresh collaborative surface.</p>
+          </button>
+        </div>
+
+        <div class="templates-footer">
+          <div class="templates-footer-meta">
+            <span>Templates start a board with server-backed starter content.</span>
+          </div>
+          <div class="templates-footer-actions">
+            <button class="button button-ghost" id="cancelTemplatesButton" type="button">Cancel</button>
+            <button class="button button-primary-dark" id="exploreAllTemplatesButton" type="button">Use Selected Template</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="modal modal-share" id="sharePanel" hidden>
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow">Sharing</p>
+            <h2>Share &amp; Collaborate</h2>
+            <p>Use the stable room code or full board URL to invite collaborators.</p>
+          </div>
+          <button class="icon-button" id="closeShareButton" type="button" aria-label="Close share dialog">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        <div class="share-link surface-subtle">
+          <label for="shareLinkInput">General access</label>
+          <div class="share-role-row">
+            <span>Anyone with the link joins as</span>
+            <select class="role-select" id="shareRoleSelect">
+              <option value="editor">Editor</option>
+              <option value="viewer">Viewer</option>
+            </select>
+          </div>
+          <div class="share-row">
+            <div class="share-input">
+              <span class="material-symbols-outlined">link</span>
+              <input id="shareLinkInput" type="text" readonly>
+            </div>
+            <button class="button button-primary" id="copyLinkButton" type="button">Copy</button>
+          </div>
+          <p class="share-note">Anyone on the same network who can reach this host can join with the link or code.</p>
+        </div>
+
+        <div class="access-list">
+          <h3>Live participants</h3>
+          <div id="participantsList"></div>
+        </div>
+
+        <div class="surface-subtle share-cluster-summary">
+          <strong>Cluster</strong>
+          <p id="shareClusterText">Waiting for cluster status...</p>
+        </div>
+
+        <div class="share-footer">
+          <button class="button button-ghost" id="doneShareButton" type="button">Done</button>
+        </div>
+      </article>
+
+      <article class="modal modal-share" id="historyPanel" hidden>
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow">Timeline</p>
+            <h2>Board History</h2>
+            <p>Recent committed changes across the cluster.</p>
+          </div>
+          <button class="icon-button" id="closeHistoryButton" type="button" aria-label="Close history dialog">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        <div class="surface-subtle">
+          <div class="share-row">
+            <button class="button button-ghost" id="historyUndoButton" type="button">Undo</button>
+            <button class="button button-ghost" id="historyRedoButton" type="button">Redo</button>
+          </div>
+        </div>
+
+        <div class="access-list">
+          <h3>Recent events</h3>
+          <div id="historyList"></div>
+        </div>
+      </article>
+    </section>
+
+    <div class="toast" id="toast" hidden aria-live="polite"></div>
+    <input id="imageUploadInput" type="file" accept="image/*" hidden>
+  </div>
+
+  <script type="module" src="/client/app.js"></script>
+</body>
+</html>

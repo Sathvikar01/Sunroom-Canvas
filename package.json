@@ -1,18 +1,29 @@
 {
-  "name": "stitch_board_canvas",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "directories": {
-    "test": "tests"
-  },
+  "name": "sunroom-canvas",
+  "version": "2.0.0",
+  "description": "RAFT-backed collaborative whiteboard for Sunroom Canvas",
+  "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node server.js",
+    "dev": "node server.js",
+    "dev:cluster": "node scripts/start-cluster.js",
+    "test": "npm run test:server && npm run test:e2e",
+    "test:server": "node --test tests/server",
+    "test:e2e": "playwright test"
   },
-  "keywords": [],
+  "keywords": [
+    "whiteboard",
+    "collaboration",
+    "raft",
+    "websocket"
+  ],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  },
   "devDependencies": {
     "@playwright/test": "^1.58.2"
   }
