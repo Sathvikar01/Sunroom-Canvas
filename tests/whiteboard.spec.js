@@ -155,6 +155,8 @@ test.describe("Sunroom Canvas collaboration", () => {
     await expect(page.locator("#canvasPanel")).toBeVisible();
     await page.click("#doneShareButton");
 
+    await expect(page.locator("#inspectorPanel")).toBeHidden();
+
     await page.click('[data-tool="note"]');
     await page.locator("#canvasViewport").click({ position: { x: 220, y: 220 } });
     await expect(page.locator(".sticky-note.canvas-item")).toHaveCount(1);
@@ -166,6 +168,69 @@ test.describe("Sunroom Canvas collaboration", () => {
 
     await expect(page.locator(".sticky-note.canvas-item h3")).toContainText("Updated note");
     await expect(page.locator(".sticky-note.canvas-item p")).toContainText("Inspector driven content");
+  });
+
+  test("shows closable draw and shape inspector panels while keeping arrow and line direction", async ({ page }) => {
+    await page.goto("/");
+    await page.click("#createRoomButton");
+    await expect(page.locator("#canvasPanel")).toBeVisible();
+    await page.click("#doneShareButton");
+
+    await expect(page.locator("#inspectorPanel")).toBeHidden();
+
+    await page.click('[data-tool="draw"]');
+    await expect(page.locator("#inspectorPanel")).toBeVisible();
+    await expect(page.locator("#inspectorTitle")).toHaveText("Draw style");
+    await page.click("#inspectorCloseButton");
+    await expect(page.locator("#inspectorPanel")).toBeHidden();
+
+    const canvasBox = await page.locator("#canvasViewport").boundingBox();
+    expect(canvasBox).toBeTruthy();
+
+    await page.click("#shapeToolButton");
+    await page.click('[data-shape="arrow"]');
+    await page.mouse.move(canvasBox.x + 220, canvasBox.y + 360);
+    await page.mouse.down();
+    await page.mouse.move(canvasBox.x + 420, canvasBox.y + 220);
+    await page.mouse.up();
+    await expect(page.locator(".canvas-shape.canvas-item")).toHaveCount(1);
+
+    await page.click("#shapeToolButton");
+    await page.click('[data-shape="line"]');
+    await page.mouse.move(canvasBox.x + 560, canvasBox.y + 420);
+    await page.mouse.down();
+    await page.mouse.move(canvasBox.x + 760, canvasBox.y + 280);
+    await page.mouse.up();
+
+    await expect(page.locator(".canvas-shape.canvas-item")).toHaveCount(2);
+
+    const arrowSvgLine = page.locator(".canvas-shape.canvas-item").nth(0).locator("svg line");
+    const arrowLine = await arrowSvgLine.evaluate((node) => ({
+      x1: Number(node.getAttribute("x1")),
+      y1: Number(node.getAttribute("y1")),
+      x2: Number(node.getAttribute("x2")),
+      y2: Number(node.getAttribute("y2")),
+    }));
+    expect(arrowLine.y1).not.toBe(arrowLine.y2);
+
+    await page.locator(".canvas-shape.canvas-item").nth(0).click();
+    await expect(page.locator("#inspectorPanel")).toBeVisible();
+    await expect(page.locator("#inspectorTitle")).toHaveText("Arrow");
+    await page.click("#inspectorCloseButton");
+    await expect(page.locator("#inspectorPanel")).toBeHidden();
+
+    await page.locator(".canvas-shape.canvas-item").nth(1).click();
+    await expect(page.locator("#inspectorPanel")).toBeVisible();
+    await expect(page.locator("#inspectorTitle")).toHaveText("Line");
+
+    const lineSvgLine = page.locator(".canvas-shape.canvas-item").nth(1).locator("svg line");
+    const straightLine = await lineSvgLine.evaluate((node) => ({
+      x1: Number(node.getAttribute("x1")),
+      y1: Number(node.getAttribute("y1")),
+      x2: Number(node.getAttribute("x2")),
+      y2: Number(node.getAttribute("y2")),
+    }));
+    expect(straightLine.y1).not.toBe(straightLine.y2);
   });
 
   test("shows mobile toolbar behavior and share copy feedback", async ({ page }) => {

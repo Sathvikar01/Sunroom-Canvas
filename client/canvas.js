@@ -29,6 +29,115 @@ function normalizeColor(value, fallback) {
   return normalized || fallback;
 }
 
+function isLinearShape(shapeKind) {
+  return shapeKind === "line" || shapeKind === "arrow";
+}
+
+function clampRatio(value) {
+  return Math.max(0, Math.min(1, Number(value || 0)));
+}
+
+function buildShapeGeometry(start, end, shapeKind) {
+  if (isLinearShape(shapeKind)) {
+    const distance = Math.hypot(end.x - start.x, end.y - start.y);
+    if (distance < 12) {
+      return null;
+    }
+
+    const padding = 18;
+    const minBounds = 40;
+    const rawWidth = Math.abs(end.x - start.x);
+    const rawHeight = Math.abs(end.y - start.y);
+    const width = Math.max(minBounds, rawWidth + padding * 2);
+    const height = Math.max(minBounds, rawHeight + padding * 2);
+    const x = Math.min(start.x, end.x) - (width - rawWidth) / 2;
+    const y = Math.min(start.y, end.y) - (height - rawHeight) / 2;
+
+    return {
+      x,
+      y,
+      width,
+      height,
+      shapeVector: {
+        startX: clampRatio((start.x - x) / width),
+        startY: clampRatio((start.y - y) / height),
+        endX: clampRatio((end.x - x) / width),
+        endY: clampRatio((end.y - y) / height),
+      },
+    };
+  }
+
+  return {
+    x: Math.min(start.x, end.x),
+    y: Math.min(start.y, end.y),
+    width: Math.max(28, Math.abs(end.x - start.x)),
+    height: Math.max(28, Math.abs(end.y - start.y)),
+    shapeVector: null,
+  };
+}
+
+function getShapeVector(item) {
+  if (
+    item?.shapeVector &&
+    Number.isFinite(item.shapeVector.startX) &&
+    Number.isFinite(item.shapeVector.startY) &&
+    Number.isFinite(item.shapeVector.endX) &&
+    Number.isFinite(item.shapeVector.endY)
+  ) {
+    return {
+      startX: clampRatio(item.shapeVector.startX),
+      startY: clampRatio(item.shapeVector.startY),
+      endX: clampRatio(item.shapeVector.endX),
+      endY: clampRatio(item.shapeVector.endY),
+    };
+  }
+
+  return {
+    startX: 0.1,
+    startY: 0.5,
+    endX: 0.9,
+    endY: 0.5,
+  };
+}
+
+function renderLinearShapeSvg(svg, { shapeKind, itemId, shapeVector, strokeColor }) {
+  svg.innerHTML = "";
+
+  const vector = getShapeVector({ shapeVector });
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  line.setAttribute("x1", String(vector.startX * 100));
+  line.setAttribute("y1", String(vector.startY * 100));
+  line.setAttribute("x2", String(vector.endX * 100));
+  line.setAttribute("y2", String(vector.endY * 100));
+  line.setAttribute("stroke", strokeColor);
+  line.setAttribute("stroke-width", "6");
+  line.setAttribute("stroke-linecap", "round");
+  line.setAttribute("vector-effect", "non-scaling-stroke");
+
+  if (shapeKind === "arrow") {
+    const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+    const marker = document.createElementNS("http://www.w3.org/2000/svg", "marker");
+    const markerId = `arrowhead-${itemId}`;
+    marker.setAttribute("id", markerId);
+    marker.setAttribute("markerWidth", "10");
+    marker.setAttribute("markerHeight", "10");
+    marker.setAttribute("refX", "8");
+    marker.setAttribute("refY", "5");
+    marker.setAttribute("orient", "auto");
+    marker.setAttribute("markerUnits", "strokeWidth");
+
+    const arrowHead = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    arrowHead.setAttribute("d", "M 0 0 L 10 5 L 0 10 z");
+    arrowHead.setAttribute("fill", strokeColor);
+    marker.appendChild(arrowHead);
+    defs.appendChild(marker);
+    svg.appendChild(defs);
+    line.setAttribute("marker-end", `url(#${markerId})`);
+  }
+
+  svg.appendChild(line);
+}
+
 export class CanvasController {
   constructor({
     elements,
@@ -293,6 +402,57 @@ export class CanvasController {
     this.shapeState = null;
   }
 
+  buildShapeItem(start, end) {
+    const geometry = buildShapeGeometry(start, end, this.shapeType);
+    if (!geometry) {
+      return null;
+    }
+
+    return {
+      id: makeItemId(),
+      type: "shape",
+      x: geometry.x,
+      y: geometry.y,
+      width: geometry.width,
+      height: geometry.height,
+      shapeKind: this.shapeType,
+      shapeVector: geometry.shapeVector,
+      label: isLinearShape(this.shapeType) ? "" : this.shapeType,
+      fillColor: isLinearShape(this.shapeType) ? "transparent" : "rgba(171, 216, 239, 0.42)",
+      borderColor: "#346175",
+    };
+  }
+
+  updateShapePreview(point) {
+    if (!this.shapeState || !this.previewShape) {
+      return;
+    }
+
+    const geometry = buildShapeGeometry(this.shapeState.start, point, this.shapeType);
+    if (!geometry) {
+      return;
+    }
+
+    this.previewShape.classList.toggle("is-line-preview", isLinearShape(this.shapeType));
+    this.previewShape.style.left = `${geometry.x}px`;
+    this.previewShape.style.top = `${geometry.y}px`;
+    this.previewShape.style.width = `${geometry.width}px`;
+    this.previewShape.style.height = `${geometry.height}px`;
+    this.previewShape.style.borderRadius = this.shapeType === "circle" ? "999px" : "20px";
+
+    const svg = this.previewShape.querySelector("svg");
+    if (isLinearShape(this.shapeType)) {
+      renderLinearShapeSvg(svg, {
+        shapeKind: this.shapeType,
+        itemId: "preview-shape",
+        shapeVector: geometry.shapeVector,
+        strokeColor: "#346175",
+      });
+    } else {
+      svg.innerHTML = "";
+    }
+  }
+
   handleViewportMouseDown(event) {
     if (event.button !== 0 && event.button !== 1) {
       return;
@@ -334,6 +494,7 @@ export class CanvasController {
       this.shapeState = { start: point };
       this.previewShape = document.createElement("div");
       this.previewShape.className = "shape-preview";
+      this.previewShape.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"></svg>`;
       this.previewShape.style.left = `${point.x}px`;
       this.previewShape.style.top = `${point.y}px`;
       this.elements.canvasStage.appendChild(this.previewShape);
@@ -370,12 +531,7 @@ export class CanvasController {
     }
 
     if (this.shapeState && this.previewShape) {
-      const width = point.x - this.shapeState.start.x;
-      const height = point.y - this.shapeState.start.y;
-      this.previewShape.style.left = `${Math.min(this.shapeState.start.x, point.x)}px`;
-      this.previewShape.style.top = `${Math.min(this.shapeState.start.y, point.y)}px`;
-      this.previewShape.style.width = `${Math.max(20, Math.abs(width))}px`;
-      this.previewShape.style.height = `${Math.max(20, Math.abs(height))}px`;
+      this.updateShapePreview(point);
     }
   }
 
@@ -412,25 +568,13 @@ export class CanvasController {
 
     if (this.shapeState) {
       const point = this.canvasPoint(event);
-      const x = Math.min(this.shapeState.start.x, point.x);
-      const y = Math.min(this.shapeState.start.y, point.y);
-      const width = Math.max(28, Math.abs(point.x - this.shapeState.start.x));
-      const height = Math.max(28, Math.abs(point.y - this.shapeState.start.y));
+      const nextItem = this.buildShapeItem(this.shapeState.start, point);
       this.previewShape?.remove();
       this.previewShape = null;
       this.shapeState = null;
-      this.onCreateItem({
-        id: makeItemId(),
-        type: "shape",
-        x,
-        y,
-        width,
-        height,
-        shapeKind: this.shapeType,
-        label: this.shapeType === "line" || this.shapeType === "arrow" ? "" : this.shapeType,
-        fillColor: this.shapeType === "line" || this.shapeType === "arrow" ? "transparent" : "rgba(171, 216, 239, 0.42)",
-        borderColor: "#346175",
-      });
+      if (nextItem) {
+        this.onCreateItem(nextItem);
+      }
     }
   }
 
@@ -876,26 +1020,16 @@ export class CanvasController {
     const svg = element.querySelector("svg");
     svg.innerHTML = "";
 
-    if (item.shapeKind === "line" || item.shapeKind === "arrow") {
-      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-      line.setAttribute("x1", "4");
-      line.setAttribute("y1", "50");
-      line.setAttribute("x2", item.shapeKind === "arrow" ? "88" : "96");
-      line.setAttribute("y2", "50");
-      line.setAttribute("stroke", borderColor);
-      line.setAttribute("stroke-width", "6");
-      line.setAttribute("stroke-linecap", "round");
-      svg.appendChild(line);
-
-      if (item.shapeKind === "arrow") {
-        const arrowHead = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-        arrowHead.setAttribute("points", "96,50 78,40 78,60");
-        arrowHead.setAttribute("fill", borderColor);
-        svg.appendChild(arrowHead);
-      }
-
+    if (isLinearShape(item.shapeKind)) {
+      renderLinearShapeSvg(svg, {
+        shapeKind: item.shapeKind,
+        itemId: item.id,
+        shapeVector: item.shapeVector,
+        strokeColor: borderColor,
+      });
       element.style.background = "transparent";
       element.style.borderColor = "transparent";
+      element.style.borderRadius = "0";
       element.classList.add("is-line-shape");
       return;
     }

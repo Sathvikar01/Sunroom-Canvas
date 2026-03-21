@@ -373,16 +373,21 @@
           </div>
         </div>
 
-        <aside class="inspector-panel surface-card" id="inspectorPanel">
+        <aside class="inspector-panel surface-card" id="inspectorPanel" hidden>
           <div class="inspector-header">
             <div>
               <p class="eyebrow">Inspector</p>
               <h2 id="inspectorTitle">Nothing selected</h2>
               <p id="inspectorSubtitle">Select an item or use the draw tool to tune the next mark.</p>
             </div>
-            <button class="icon-button" id="inspectorShortcutButton" type="button" aria-label="Open shortcuts">
-              <span class="material-symbols-outlined">keyboard</span>
-            </button>
+            <div class="inspector-header-actions">
+              <button class="icon-button" id="inspectorShortcutButton" type="button" aria-label="Open shortcuts">
+                <span class="material-symbols-outlined">keyboard</span>
+              </button>
+              <button class="icon-button" id="inspectorCloseButton" type="button" aria-label="Close inspector">
+                <span class="material-symbols-outlined">close</span>
+              </button>
+            </div>
           </div>
 
           <div class="inspector-content" id="inspectorContent"></div>

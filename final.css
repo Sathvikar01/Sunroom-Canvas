@@ -2170,6 +2170,18 @@ background-size: 24px 24px;
   pointer-events: none;
 }
 
+.shape-preview svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.shape-preview.is-line-preview {
+  border: 0;
+  background: transparent;
+}
+
 .access-item + .access-item {
   margin-top: 14px;
 }
@@ -2718,14 +2730,26 @@ kbd {
 }
 
 .server-info-panel {
-  right: 332px;
+  right: 12px;
 }
 
 .canvas-viewport {
-  right: 320px;
+  right: 0;
 }
 
 .zoom-controls {
+  right: 28px;
+}
+
+body.view-canvas.inspector-open .server-info-panel {
+  right: 332px;
+}
+
+body.view-canvas.inspector-open .canvas-viewport {
+  right: 320px;
+}
+
+body.view-canvas.inspector-open .zoom-controls {
   right: 344px;
 }
 
@@ -2740,6 +2764,13 @@ kbd {
   flex-direction: column;
   gap: 16px;
   overflow: auto;
+  animation: modal-in 180ms ease;
+}
+
+.inspector-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .inspector-header,

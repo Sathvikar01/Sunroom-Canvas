@@ -151,7 +151,8 @@ const state = {
   pendingImagePoint: null,
   boardPreviewCache: loadStoredJson(STORAGE_KEYS.boardPreviews, {}),
   previewInflight: new Set(),
-  inspectorSelection: { kind: "tool", itemId: null },
+  inspectorSelection: { kind: null, itemId: null },
+  inspectorVisible: false,
   patchTimers: new Map(),
   activePanel: null,
   lastFocusedElement: null,
@@ -279,6 +280,7 @@ const elements = {
   inspectorSubtitle: document.getElementById("inspectorSubtitle"),
   inspectorContent: document.getElementById("inspectorContent"),
   inspectorShortcutButton: document.getElementById("inspectorShortcutButton"),
+  inspectorCloseButton: document.getElementById("inspectorCloseButton"),
   inspectorDuplicateButton: document.getElementById("inspectorDuplicateButton"),
   inspectorDeleteButton: document.getElementById("inspectorDeleteButton"),
   dashboardOverflowButton: document.getElementById("dashboardOverflowButton"),
@@ -307,7 +309,16 @@ const canvas = new CanvasController({
   onCursorMove: (point) => state.realtime?.send("presence:cursor", point, { volatile: true }),
   onSelectionChange: (itemId, item) => {
     state.realtime?.send("presence:selection", { itemId }, { volatile: true });
-    state.inspectorSelection = itemId ? { kind: "item", itemId } : { kind: "tool", itemId: null };
+    if (itemId && item) {
+      state.inspectorSelection = { kind: "item", itemId };
+      state.inspectorVisible = true;
+    } else if (state.inspectorSelection.kind === "draw" && state.activeTool === "draw" && state.inspectorVisible) {
+      state.inspectorSelection = { kind: "draw", itemId: null };
+    } else {
+      state.inspectorSelection = { kind: null, itemId: null };
+      state.inspectorVisible = false;
+    }
+    syncInspectorVisibility();
     renderInspector(item || null);
   },
 });
@@ -1006,6 +1017,20 @@ function openHelpPanel() {
   openPanel(elements.helpPanel);
 }
 
+function syncInspectorVisibility() {
+  const visible = state.screen === "canvas" && state.inspectorVisible;
+  elements.inspectorPanel.hidden = !visible;
+  elements.body.classList.toggle("inspector-open", visible);
+}
+
+function closeInspector({ preserveSelection = true } = {}) {
+  state.inspectorVisible = false;
+  if (!preserveSelection) {
+    state.inspectorSelection = { kind: null, itemId: null };
+  }
+  syncInspectorVisibility();
+}
+
 function setScreen(screen) {
   state.screen = screen;
   const isCanvas = screen === "canvas";
@@ -1019,7 +1044,10 @@ function setScreen(screen) {
   closeOverflowMenu();
   if (!isCanvas) {
     closePanels();
+    closeInspector({ preserveSelection: false });
+    return;
   }
+  syncInspectorVisibility();
 }
 
 function updateUrl(board) {
@@ -1041,7 +1069,8 @@ function setDashboardView(view) {
   renderTemplates();
 }
 
-function setActiveTool(tool) {
+function setActiveTool(tool, options = {}) {
+  const revealInspector = options.revealInspector === true;
   state.activeTool = tool;
   elements.toolButtons.forEach((button) => {
     button.classList.toggle("is-active", button.dataset.tool === tool);
@@ -1051,8 +1080,15 @@ function setActiveTool(tool) {
     elements.shapeSubmenu.hidden = true;
   }
   if (!state.inspectorSelection.itemId) {
-    state.inspectorSelection = { kind: "tool", itemId: null };
+    if (tool === "draw" && revealInspector) {
+      state.inspectorSelection = { kind: "draw", itemId: null };
+      state.inspectorVisible = true;
+    } else {
+      state.inspectorSelection = { kind: null, itemId: null };
+      state.inspectorVisible = false;
+    }
   }
+  syncInspectorVisibility();
   renderInspector();
 }
 
@@ -1161,7 +1197,13 @@ function buildField({
 }
 
 function renderInspector(item = getCurrentSelectedItem()) {
+  syncInspectorVisibility();
+
   if (state.screen !== "canvas") {
+    return;
+  }
+
+  if (!state.inspectorVisible) {
     return;
   }
 
@@ -1202,11 +1244,25 @@ function renderInspector(item = getCurrentSelectedItem()) {
   }
 
   if (item?.type === "shape") {
-    elements.inspectorTitle.textContent = "Shape";
-    elements.inspectorSubtitle.textContent = "Refine the label and visual treatment for structure that reads quickly.";
+    const shapeVisual = getShapeVisual(item.shapeKind || "rectangle");
+    const isLinearShape = item.shapeKind === "line" || item.shapeKind === "arrow";
+    elements.inspectorTitle.textContent = shapeVisual.label;
+    elements.inspectorSubtitle.textContent = isLinearShape
+      ? "Adjust the stroke or swap between line and arrow without losing the direction you drew."
+      : "Refine the label and visual treatment for structure that reads quickly.";
     elements.inspectorContent.innerHTML = `
       <div class="field-grid">
-        ${buildField({ label: "Label", field: "label", value: item.label || "", disabled: !canEdit, placeholder: "Decision, step, backlog..." })}
+        ${
+          isLinearShape
+            ? ""
+            : buildField({
+                label: "Label",
+                field: "label",
+                value: item.label || "",
+                disabled: !canEdit,
+                placeholder: "Decision, step, backlog...",
+              })
+        }
         ${buildField({
           label: "Type",
           field: "shapeKind",
@@ -1222,9 +1278,30 @@ function renderInspector(item = getCurrentSelectedItem()) {
         })}
       </div>
       <div class="field-grid">
-        ${buildField({ label: "Fill", field: "fillColor", type: "color", value: item.fillColor || "#abd8ef", disabled: !canEdit })}
-        ${buildField({ label: "Border", field: "borderColor", type: "color", value: item.borderColor || "#346175", disabled: !canEdit })}
+        ${
+          isLinearShape
+            ? ""
+            : buildField({
+                label: "Fill",
+                field: "fillColor",
+                type: "color",
+                value: item.fillColor || "#abd8ef",
+                disabled: !canEdit,
+              })
+        }
+        ${buildField({
+          label: isLinearShape ? "Stroke" : "Border",
+          field: "borderColor",
+          type: "color",
+          value: item.borderColor || "#346175",
+          disabled: !canEdit,
+        })}
       </div>
+      ${
+        isLinearShape
+          ? `<div class="inspector-empty"><p>Tip: drag diagonally to keep arrows and lines on that exact angle.</p></div>`
+          : ""
+      }
     `;
     return;
   }
@@ -1242,7 +1319,7 @@ function renderInspector(item = getCurrentSelectedItem()) {
     return;
   }
 
-  if (state.activeTool === "draw") {
+  if (state.inspectorSelection.kind === "draw") {
     elements.inspectorTitle.textContent = "Draw style";
     elements.inspectorSubtitle.textContent = canEdit
       ? "Set the stroke color and width before you sketch."
@@ -1439,8 +1516,6 @@ function deleteSelectedItem() {
   }
   state.realtime?.send("item:delete", { itemId: item.id });
   canvas.clearSelection();
-  state.inspectorSelection = { kind: "tool", itemId: null };
-  renderInspector();
 }
 
 function scheduleSelectedItemPatch(field, patch, immediate = false) {
@@ -1478,7 +1553,7 @@ function applyCurrentBoard(board) {
     });
   }
   if (!board.permissions?.canEdit) {
-    setActiveTool("select");
+    setActiveTool("select", { revealInspector: false });
   }
   renderBoards();
   renderInspector();
@@ -1748,6 +1823,7 @@ elements.backToDashboardButton.addEventListener("click", () => {
   state.currentBoard = null;
   state.currentParticipantId = null;
   state.pendingQueueCount = 0;
+  closeInspector({ preserveSelection: false });
   updateUrl(null);
   setScreen("dashboard");
   renderInspector();
@@ -1767,11 +1843,11 @@ elements.toolButtons.forEach((button) => {
       return;
     }
     if (tool === "shape") {
-      setActiveTool("shape");
+      setActiveTool("shape", { revealInspector: false });
       elements.shapeSubmenu.hidden = !elements.shapeSubmenu.hidden;
       return;
     }
-    setActiveTool(tool);
+    setActiveTool(tool, { revealInspector: tool === "draw" });
     if (tool !== "image") {
       showToast(`${button.dataset.label} tool selected`);
     }
@@ -1779,13 +1855,14 @@ elements.toolButtons.forEach((button) => {
 });
 elements.shapeButtons.forEach((button) => {
   button.addEventListener("click", () => {
-    setActiveTool("shape");
+    setActiveTool("shape", { revealInspector: false });
     setActiveShape(button.dataset.shape);
     elements.shapeSubmenu.hidden = true;
   });
 });
 
 elements.inspectorShortcutButton.addEventListener("click", openHelpPanel);
+elements.inspectorCloseButton.addEventListener("click", () => closeInspector());
 elements.inspectorDuplicateButton.addEventListener("click", () => void duplicateSelectedItem());
 elements.inspectorDeleteButton.addEventListener("click", deleteSelectedItem);
 elements.inspectorContent.addEventListener("input", (event) => {
@@ -1912,7 +1989,7 @@ document.addEventListener("keydown", (event) => {
 
 setActiveShape(state.shapeType);
 applyDrawStyle(state.drawStyle);
-setActiveTool(state.activeTool);
+setActiveTool(state.activeTool, { revealInspector: false });
 setScreen("dashboard");
 renderOverflowMenu();
 renderBoards();
