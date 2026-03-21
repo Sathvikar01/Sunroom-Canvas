@@ -980,72 +980,6 @@ border-color: var(--primary-bright);
 box-shadow: 0 0 0 3px rgba(225, 155, 83, 0.3);
 }
 
-.room-info-panel {
-position: absolute;
-bottom: 12px;
-left: 12px;
-z-index: 10;
-display: flex;
-flex-direction: column;
-gap: 8px;
-padding: 14px 18px;
-background: rgba(255, 255, 255, 0.95);
-backdrop-filter: blur(12px);
-border-radius: 16px;
-font-size: 0.85rem;
-color: var(--text);
-pointer-events: auto;
-box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-min-width: 260px;
-}
-
-.room-title-row {
-display: flex;
-align-items: center;
-gap: 8px;
-font-weight: 700;
-font-size: 1rem;
-color: var(--primary);
-}
-
-.room-code-row, .room-link-row {
-display: flex;
-align-items: center;
-gap: 8px;
-}
-
-.room-code-label, .room-link-label, .participants-label {
-font-weight: 600;
-color: var(--text-muted);
-}
-
-.room-code-value {
-font-family: monospace;
-font-size: 1.1rem;
-font-weight: 700;
-color: var(--primary-bright);
-background: rgba(225, 155, 83, 0.15);
-padding: 4px 10px;
-border-radius: 8px;
-letter-spacing: 1px;
-}
-
-.copy-code-btn, .copy-link-btn {
-padding: 4px 12px;
-font-size: 0.75rem;
-border-radius: 8px;
-background: var(--surface-high);
-border: none;
-cursor: pointer;
-font-weight: 600;
-transition: background 0.2s ease;
-}
-
-.copy-code-btn:hover, .copy-link-btn:hover {
-background: var(--primary-bright);
-color: #fff7ef;
-}
-
 .room-link-input {
 flex: 1;
 font-size: 0.75rem;
@@ -1848,8 +1782,13 @@ body.view-canvas .tool-button {
 }
 
 .canvas-grid {
-background-image: radial-gradient(rgba(50, 46, 42, 0.22) 1px, transparent 1px);
-background-size: 24px 24px;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(171, 216, 239, 0.18), transparent 34%),
+    radial-gradient(circle at 82% 14%, rgba(225, 155, 83, 0.16), transparent 32%);
+  opacity: 0.96;
 }
 
 .sticky-note {
@@ -2932,12 +2871,6 @@ body.view-canvas.inspector-open .zoom-controls {
     top: 88px;
     right: 12px;
     left: 12px;
-  }
-
-  .room-info-panel {
-    right: 12px;
-    left: 12px;
-    min-width: 0;
   }
 
   .inspector-panel {

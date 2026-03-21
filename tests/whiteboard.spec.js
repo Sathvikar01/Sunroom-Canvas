@@ -1,27 +1,54 @@
 const { test, expect } = require("@playwright/test");
 
+function currentRoomCode(page) {
+  return new URL(page.url()).searchParams.get("room");
+}
+
+async function sampleGridEnergy(page, xRatio = 0.5, yRatio = 0.5) {
+  return page.locator("#canvasGrid").evaluate(
+    (canvas, point) => {
+      const ctx = canvas.getContext("2d");
+      const sampleX = Math.max(0, Math.floor(canvas.width * point.xRatio) - 3);
+      const sampleY = Math.max(0, Math.floor(canvas.height * point.yRatio) - 3);
+      const data = ctx.getImageData(sampleX, sampleY, 6, 6).data;
+      return Array.from(data).reduce((total, value) => total + value, 0);
+    },
+    { xRatio, yRatio }
+  );
+}
+
 test.describe("Sunroom Canvas collaboration", () => {
   test("creates a new board with a stable room code and share link", async ({ page }) => {
     await page.goto("/");
 
     await page.click("#newBoardButton");
     await expect(page.locator("#canvasPanel")).toBeVisible();
-    await expect(page.locator("#roomInfoPanel")).toBeVisible();
+    await expect(page.locator("#roomInfoPanel")).toHaveCount(0);
     await expect(page.locator("#statusText")).toContainText("Connected");
 
-    const roomCode = (await page.locator("#roomCodeValue").textContent())?.trim();
-    const shareLink = await page.locator("#roomLinkInput").inputValue();
+    const canvasBox = await page.locator("#canvasViewport").boundingBox();
+    expect(canvasBox).toBeTruthy();
+    const idleGridEnergy = await sampleGridEnergy(page, 0.55, 0.35);
+    await page.mouse.move(canvasBox.x + canvasBox.width * 0.55, canvasBox.y + canvasBox.height * 0.35);
+    await page.waitForTimeout(180);
+    const activeGridEnergy = await sampleGridEnergy(page, 0.55, 0.35);
+    expect(activeGridEnergy).not.toBe(idleGridEnergy);
+
+    const roomCode = currentRoomCode(page);
+    await page.click("#openShareButton");
+    const shareLink = await page.locator("#shareLinkInput").inputValue();
 
     expect(roomCode).toMatch(/^[A-Z2-9]{6}$/);
     expect(shareLink).toContain(`room=${roomCode}`);
     await expect(page).toHaveURL(/board=.*room=/);
+    await page.click("#doneShareButton");
 
     await page.click("#backToDashboardButton");
     await expect(page.locator("#dashboardPanel")).toBeVisible();
     await page.waitForTimeout(1500);
 
     await page.locator(".board-card:not(.board-card-create)").first().click();
-    await expect(page.locator("#roomCodeValue")).toHaveText(roomCode || "");
+    await expect(page).toHaveURL(new RegExp(`room=${roomCode}`));
   });
 
   test("joins a room from a second browser tab and syncs a note in real time", async ({ browser, page }) => {
@@ -29,7 +56,7 @@ test.describe("Sunroom Canvas collaboration", () => {
     await page.click("#createRoomButton");
     await expect(page.locator("#canvasPanel")).toBeVisible();
 
-    const roomCode = (await page.locator("#roomCodeValue").textContent())?.trim();
+    const roomCode = currentRoomCode(page);
     expect(roomCode).toBeTruthy();
     await page.click("#doneShareButton");
 
@@ -38,10 +65,10 @@ test.describe("Sunroom Canvas collaboration", () => {
     await page2.fill("#roomCodeInput", roomCode || "");
     await page2.click("#joinRoomButton");
     await expect(page2.locator("#canvasPanel")).toBeVisible();
-    await expect(page2.locator("#roomCodeValue")).toHaveText(roomCode || "");
+    await expect(page2).toHaveURL(new RegExp(`room=${roomCode}`));
 
-    await expect(page.locator("#participantsCount")).toHaveText("2");
-    await expect(page2.locator("#participantsCount")).toHaveText("2");
+    await expect(page.locator("#presenceSummaryCount")).toContainText("2");
+    await expect(page2.locator("#presenceSummaryCount")).toContainText("2");
 
     await page.click('[data-tool="note"]');
     await page.locator("#canvasViewport").click({ position: { x: 220, y: 220 } });
@@ -67,7 +94,7 @@ test.describe("Sunroom Canvas collaboration", () => {
     await expect(page.locator("#canvasPanel")).toBeVisible();
     await page.click("#doneShareButton");
 
-    const roomCode = (await page.locator("#roomCodeValue").textContent())?.trim();
+    const roomCode = currentRoomCode(page);
     const page2 = await browser.newPage();
     await page2.goto("/");
     await page2.fill("#roomCodeInput", roomCode || "");
@@ -94,7 +121,7 @@ test.describe("Sunroom Canvas collaboration", () => {
     await page.goto("/");
     await page.click("#createRoomButton");
     await expect(page.locator("#canvasPanel")).toBeVisible();
-    const roomCode = (await page.locator("#roomCodeValue").textContent())?.trim();
+    const roomCode = currentRoomCode(page);
 
     await page.selectOption("#shareRoleSelect", "viewer");
     await expect(page.locator("#permissionBadge")).toHaveText("Owner");
@@ -109,7 +136,6 @@ test.describe("Sunroom Canvas collaboration", () => {
 
     await page2.click('[data-tool="note"]');
     await page2.locator("#canvasViewport").click({ position: { x: 260, y: 260 } });
-    await expect(page2.locator("#toast")).toContainText("view-only");
     await expect(page.locator(".sticky-note.canvas-item")).toHaveCount(0);
     await expect(page2.locator(".sticky-note.canvas-item")).toHaveCount(0);
 

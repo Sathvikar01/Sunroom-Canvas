@@ -325,7 +325,7 @@
       </section>
 
       <section class="canvas-panel" id="canvasPanel" hidden>
-        <div class="canvas-grid" id="canvasGrid"></div>
+        <canvas class="canvas-grid" id="canvasGrid" aria-hidden="true"></canvas>
 
         <div class="server-info-panel" id="serverInfoPanel">
           <div class="server-status-row">
@@ -343,27 +343,6 @@
           <div class="server-nodes-row" id="nodesRow" hidden>
             <span class="nodes-label">Replicas:</span>
             <span id="nodesText"></span>
-          </div>
-        </div>
-
-        <div class="room-info-panel" id="roomInfoPanel" hidden>
-          <div class="room-title-row">
-            <span class="material-symbols-outlined">group</span>
-            <span id="roomName">Room</span>
-          </div>
-          <div class="room-code-row">
-            <span class="room-code-label">Code:</span>
-            <span class="room-code-value" id="roomCodeValue"></span>
-            <button class="copy-code-btn" id="copyCodeBtn" type="button">Copy</button>
-          </div>
-          <div class="room-link-row">
-            <span class="room-link-label">Share:</span>
-            <input type="text" id="roomLinkInput" readonly class="room-link-input">
-            <button class="copy-link-btn" id="copyLinkBtn" type="button">Copy</button>
-          </div>
-          <div class="room-participants-row">
-            <span class="participants-label">Participants:</span>
-            <span id="participantsCount">0</span>
           </div>
         </div>
 

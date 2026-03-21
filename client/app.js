@@ -221,13 +221,6 @@ const elements = {
   presenceSummaryText: document.getElementById("presenceSummaryText"),
   connectionPill: document.getElementById("connectionPill"),
   queuePill: document.getElementById("queuePill"),
-  roomInfoPanel: document.getElementById("roomInfoPanel"),
-  roomName: document.getElementById("roomName"),
-  roomCodeValue: document.getElementById("roomCodeValue"),
-  roomLinkInput: document.getElementById("roomLinkInput"),
-  participantsCount: document.getElementById("participantsCount"),
-  copyCodeBtn: document.getElementById("copyCodeBtn"),
-  copyLinkBtn: document.getElementById("copyLinkBtn"),
   statusDot: document.getElementById("statusDot"),
   statusText: document.getElementById("statusText"),
   queueStatusRow: document.getElementById("queueStatusRow"),
@@ -267,6 +260,7 @@ const elements = {
   shapeToolButton: document.getElementById("shapeToolButton"),
   shapeToolIcon: document.getElementById("shapeToolIcon"),
   shapeToolMeta: document.getElementById("shapeToolMeta"),
+  canvasGrid: document.getElementById("canvasGrid"),
   canvasViewport: document.getElementById("canvasViewport"),
   canvasStage: document.getElementById("canvasStage"),
   drawingLayer: document.getElementById("drawingLayer"),
@@ -323,6 +317,20 @@ const canvas = new CanvasController({
   },
 });
 
+const gridState = {
+  frame: 0,
+  width: 0,
+  height: 0,
+  dpr: 1,
+  ctx: null,
+  pointerX: 0,
+  pointerY: 0,
+  targetX: 0,
+  targetY: 0,
+  currentStrength: 0,
+  targetStrength: 0,
+};
+
 elements.profileAvatar.textContent = initials(state.displayName);
 
 function showToast(message) {
@@ -345,6 +353,143 @@ function persistBoardPreviewCache() {
     .slice(0, 40);
   state.boardPreviewCache = Object.fromEntries(entries);
   localStorage.setItem(STORAGE_KEYS.boardPreviews, JSON.stringify(state.boardPreviewCache));
+}
+
+function resizeCanvasGrid() {
+  const rect = elements.canvasGrid.getBoundingClientRect();
+  const nextWidth = Math.max(1, Math.round(rect.width));
+  const nextHeight = Math.max(1, Math.round(rect.height));
+  const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  if (gridState.width === nextWidth && gridState.height === nextHeight && gridState.dpr === nextDpr && gridState.ctx) {
+    return;
+  }
+
+  gridState.width = nextWidth;
+  gridState.height = nextHeight;
+  gridState.dpr = nextDpr;
+  elements.canvasGrid.width = Math.max(1, Math.round(nextWidth * nextDpr));
+  elements.canvasGrid.height = Math.max(1, Math.round(nextHeight * nextDpr));
+  elements.canvasGrid.style.width = `${nextWidth}px`;
+  elements.canvasGrid.style.height = `${nextHeight}px`;
+
+  gridState.ctx = elements.canvasGrid.getContext("2d");
+  gridState.ctx.setTransform(nextDpr, 0, 0, nextDpr, 0, 0);
+
+  if (!gridState.targetStrength) {
+    gridState.pointerX = nextWidth / 2;
+    gridState.pointerY = nextHeight / 2;
+    gridState.targetX = gridState.pointerX;
+    gridState.targetY = gridState.pointerY;
+  }
+}
+
+function drawCanvasGrid() {
+  resizeCanvasGrid();
+
+  if (!gridState.ctx) {
+    return false;
+  }
+
+  gridState.pointerX += (gridState.targetX - gridState.pointerX) * 0.16;
+  gridState.pointerY += (gridState.targetY - gridState.pointerY) * 0.16;
+  gridState.currentStrength += (gridState.targetStrength - gridState.currentStrength) * 0.12;
+
+  const ctx = gridState.ctx;
+  const { width, height } = gridState;
+  const spacing = 24;
+  const influenceRadius = 180;
+  const glowRadius = 240;
+  const baseRadius = 1.25;
+
+  ctx.clearRect(0, 0, width, height);
+
+  const glow = ctx.createRadialGradient(
+    gridState.pointerX,
+    gridState.pointerY,
+    0,
+    gridState.pointerX,
+    gridState.pointerY,
+    glowRadius
+  );
+  glow.addColorStop(0, `rgba(171, 216, 239, ${0.34 * gridState.currentStrength})`);
+  glow.addColorStop(0.38, `rgba(225, 155, 83, ${0.16 * gridState.currentStrength})`);
+  glow.addColorStop(1, "rgba(255, 255, 255, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
+
+  for (let y = spacing / 2; y <= height; y += spacing) {
+    for (let x = spacing / 2; x <= width; x += spacing) {
+      const dx = gridState.pointerX - x;
+      const dy = gridState.pointerY - y;
+      const distance = Math.hypot(dx, dy);
+      const influence = gridState.currentStrength > 0 ? Math.max(0, 1 - distance / influenceRadius) : 0;
+      const eased = influence * influence;
+      const shift = eased * 5.2;
+      const angle = distance > 0 ? Math.atan2(dy, dx) : 0;
+      const dotX = x - Math.cos(angle) * shift;
+      const dotY = y - Math.sin(angle) * shift;
+      const radius = baseRadius + eased * 1.8;
+      const alpha = 0.14 + eased * 0.56;
+
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(50, 46, 42, ${alpha})`;
+      ctx.arc(dotX, dotY, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const stillAnimating =
+    Math.abs(gridState.pointerX - gridState.targetX) > 0.2 ||
+    Math.abs(gridState.pointerY - gridState.targetY) > 0.2 ||
+    Math.abs(gridState.currentStrength - gridState.targetStrength) > 0.02;
+
+  return stillAnimating;
+}
+
+function stepCanvasGrid() {
+  gridState.frame = 0;
+  const stillAnimating = drawCanvasGrid();
+  if (stillAnimating) {
+    gridState.frame = window.requestAnimationFrame(stepCanvasGrid);
+  }
+}
+
+function scheduleCanvasGridFrame() {
+  if (!gridState.frame) {
+    gridState.frame = window.requestAnimationFrame(stepCanvasGrid);
+  }
+}
+
+function updateCanvasGridPointer(event) {
+  const rect = elements.canvasGrid.getBoundingClientRect();
+  gridState.targetX = Math.max(0, Math.min(rect.width, event.clientX - rect.left));
+  gridState.targetY = Math.max(0, Math.min(rect.height, event.clientY - rect.top));
+  gridState.targetStrength = 1;
+  scheduleCanvasGridFrame();
+}
+
+function releaseCanvasGridPointer() {
+  gridState.targetStrength = 0;
+  scheduleCanvasGridFrame();
+}
+
+function setupCanvasGrid() {
+  const resizeObserver = new ResizeObserver(() => {
+    resizeCanvasGrid();
+    scheduleCanvasGridFrame();
+  });
+
+  resizeObserver.observe(elements.canvasPanel);
+  resizeObserver.observe(elements.canvasGrid);
+  window.addEventListener("resize", scheduleCanvasGridFrame);
+  elements.canvasViewport.addEventListener("pointermove", updateCanvasGridPointer);
+  elements.canvasViewport.addEventListener("pointerleave", releaseCanvasGridPointer);
+  elements.canvasViewport.addEventListener("pointerdown", updateCanvasGridPointer);
+  elements.canvasViewport.addEventListener("pointercancel", releaseCanvasGridPointer);
+
+  resizeCanvasGrid();
+  scheduleCanvasGridFrame();
 }
 
 function extractBoardPreview(board) {
@@ -714,17 +859,14 @@ async function refreshTemplates() {
 function updateRoomInfo() {
   const board = state.currentBoard;
   if (!board) {
-    elements.roomInfoPanel.hidden = true;
+    state.currentShareUrl = "";
+    elements.shareLinkInput.value = "";
+    elements.shareCodeInput.value = "";
     return;
   }
   state.currentShareUrl = `${window.location.origin}/?board=${encodeURIComponent(board.id)}&room=${encodeURIComponent(board.roomCode)}`;
-  elements.roomInfoPanel.hidden = false;
-  elements.roomName.textContent = board.title;
-  elements.roomCodeValue.textContent = board.roomCode;
-  elements.roomLinkInput.value = state.currentShareUrl;
   elements.shareLinkInput.value = state.currentShareUrl;
   elements.shareCodeInput.value = board.roomCode;
-  elements.participantsCount.textContent = String((board.participants || []).length);
 }
 
 function updatePermissionControls() {
@@ -774,7 +916,6 @@ function updateParticipants(participants = []) {
   if (state.currentBoard) {
     state.currentBoard.participants = participants;
   }
-  elements.participantsCount.textContent = String(participants.length);
   elements.topbarPresenceList.innerHTML = "";
   elements.participantsList.innerHTML = "";
 
@@ -1048,6 +1189,7 @@ function setScreen(screen) {
     return;
   }
   syncInspectorVisibility();
+  scheduleCanvasGridFrame();
 }
 
 function updateUrl(board) {
@@ -1776,12 +1918,6 @@ elements.closeHistoryButton.addEventListener("click", closePanels);
 elements.doneShareButton.addEventListener("click", closePanels);
 
 elements.copyLinkButton.addEventListener("click", () => copyText(state.currentShareUrl, "Share link copied", elements.copyLinkButton, elements.shareCopyFeedback));
-elements.copyLinkBtn.addEventListener("click", () => copyText(state.currentShareUrl, "Share link copied", elements.copyLinkBtn));
-elements.copyCodeBtn.addEventListener("click", () => {
-  if (state.currentBoard) {
-    void copyText(state.currentBoard.roomCode, `Room code copied: ${state.currentBoard.roomCode}`, elements.copyCodeBtn);
-  }
-});
 elements.copyShareCodeButton.addEventListener("click", () => {
   if (state.currentBoard) {
     void copyText(state.currentBoard.roomCode, "Room code copied", elements.copyShareCodeButton, elements.shareCopyFeedback);
@@ -1991,6 +2127,7 @@ setActiveShape(state.shapeType);
 applyDrawStyle(state.drawStyle);
 setActiveTool(state.activeTool, { revealInspector: false });
 setScreen("dashboard");
+setupCanvasGrid();
 renderOverflowMenu();
 renderBoards();
 renderTemplates();
