@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: sunroom-canvas
+    runtime: node
+    plan: starter
+    region: singapore
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    disk:
+      name: sunroom-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ID
+        value: node-1
+      - key: NODE_NAME
+        value: Sunroom Render
+      - key: DATA_DIR
+        value: /var/data/node-1
