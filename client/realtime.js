@@ -9,17 +9,19 @@ function queueKey(boardId, clientId) {
 }
 
 export class RealtimeSession {
-  constructor({ boardId, clientId, name, onEvent, onConnectionChange }) {
+  constructor({ boardId, clientId, name, onEvent, onConnectionChange, onPendingChange }) {
     this.boardId = boardId;
     this.clientId = clientId;
     this.name = name;
     this.onEvent = onEvent;
     this.onConnectionChange = onConnectionChange;
+    this.onPendingChange = onPendingChange;
     this.socket = null;
     this.reconnectTimer = null;
     this.reconnectAttempts = 0;
     this.closedByUser = false;
     this.pendingMessages = this.loadPendingMessages();
+    this.emitPendingChange();
   }
 
   loadPendingMessages() {
@@ -33,6 +35,11 @@ export class RealtimeSession {
 
   persistPendingMessages() {
     localStorage.setItem(queueKey(this.boardId, this.clientId), JSON.stringify(this.pendingMessages.slice(-80)));
+    this.emitPendingChange();
+  }
+
+  emitPendingChange() {
+    this.onPendingChange?.(this.pendingMessages.length);
   }
 
   acknowledge(opId) {
@@ -44,6 +51,10 @@ export class RealtimeSession {
       this.pendingMessages = nextQueue;
       this.persistPendingMessages();
     }
+  }
+
+  getPendingCount() {
+    return this.pendingMessages.length;
   }
 
   connect() {

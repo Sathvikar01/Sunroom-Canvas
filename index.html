@@ -16,7 +16,7 @@
     <header class="topbar glass-pill">
       <div class="brand-group">
         <div class="brand">Sunroom Canvas</div>
-        <nav class="topnav">
+        <nav class="topnav" aria-label="Primary">
           <a href="#" class="is-active" data-view="dashboard">Dashboard</a>
           <a href="#" data-view="templates">Templates</a>
           <a href="#" data-view="archives">Archives</a>
@@ -28,16 +28,38 @@
         <button class="icon-button" id="settingsButton" type="button" aria-label="Settings">
           <span class="material-symbols-outlined">settings</span>
         </button>
-        <button class="icon-button" id="helpButton" type="button" aria-label="Help">
+        <button class="icon-button" id="helpButton" type="button" aria-label="Open help and shortcuts">
           <span class="material-symbols-outlined">help</span>
+        </button>
+        <button
+          class="icon-button topbar-overflow-button"
+          id="dashboardOverflowButton"
+          type="button"
+          aria-label="Open more actions"
+          aria-controls="topbarOverflowMenu"
+          aria-expanded="false"
+        >
+          <span class="material-symbols-outlined">more_horiz</span>
         </button>
         <div class="avatar avatar-initials" id="profileAvatar">SC</div>
       </div>
 
       <div class="topbar-actions topbar-actions-canvas" id="canvasTopbarActions" hidden>
-        <div class="stacked-avatars topbar-presence" id="topbarPresenceList"></div>
-        <span class="role-pill" id="permissionBadge">Editor</span>
-        <button class="button button-ghost" id="saveTemplateButton" type="button">Save Template</button>
+        <div class="presence-summary">
+          <div class="stacked-avatars topbar-presence" id="topbarPresenceList"></div>
+          <div class="presence-summary-copy">
+            <strong id="presenceSummaryCount">Solo session</strong>
+            <span id="presenceSummaryText">Invite a collaborator with the room code.</span>
+          </div>
+        </div>
+
+        <div class="canvas-status-pills">
+          <span class="role-pill status-pill" id="connectionPill">Connecting</span>
+          <span class="role-pill status-pill status-pill-muted" id="queuePill" hidden>Offline edits queued: 0</span>
+          <span class="role-pill" id="permissionBadge">Editor</span>
+        </div>
+
+        <button class="button button-ghost canvas-primary-action" id="saveTemplateButton" type="button">Save Template</button>
         <button class="icon-button" id="historyButton" type="button" aria-label="Open history">
           <span class="material-symbols-outlined">history</span>
         </button>
@@ -48,12 +70,31 @@
           <span class="material-symbols-outlined">redo</span>
         </button>
         <button class="button button-primary" id="openShareButton" type="button">Share</button>
-        <button class="icon-button" id="canvasSettingsButton" type="button" aria-label="Settings">
+        <button class="icon-button" id="canvasSettingsButton" type="button" aria-label="Canvas settings">
           <span class="material-symbols-outlined">settings</span>
         </button>
-        <button class="icon-button" id="canvasHelpButton" type="button" aria-label="Help">
+        <button class="icon-button" id="canvasHelpButton" type="button" aria-label="Open help and shortcuts">
           <span class="material-symbols-outlined">help</span>
         </button>
+        <button
+          class="icon-button topbar-overflow-button"
+          id="canvasOverflowButton"
+          type="button"
+          aria-label="Open more actions"
+          aria-controls="topbarOverflowMenu"
+          aria-expanded="false"
+        >
+          <span class="material-symbols-outlined">more_horiz</span>
+        </button>
+      </div>
+
+      <div class="topbar-overflow-menu glass-pill" id="topbarOverflowMenu" hidden>
+        <button class="button button-ghost" id="overflowSaveTemplateButton" type="button">Save Template</button>
+        <button class="button button-ghost" id="overflowHistoryButton" type="button">History</button>
+        <button class="button button-ghost" id="overflowUndoButton" type="button">Undo</button>
+        <button class="button button-ghost" id="overflowRedoButton" type="button">Redo</button>
+        <button class="button button-ghost" id="overflowSettingsButton" type="button">Settings</button>
+        <button class="button button-ghost" id="overflowHelpButton" type="button">Help</button>
       </div>
     </header>
 
@@ -71,6 +112,7 @@
         <span>Note</span>
       </button>
       <div class="shape-submenu" id="shapeSubmenu" hidden>
+        <p class="shape-submenu-title">Pick a shape</p>
         <button class="tool-button shape-submenu-btn is-active" data-tool="shape" data-shape="rectangle" data-label="Rectangle" type="button">
           <span class="material-symbols-outlined">rectangle</span>
           <span>Rectangle</span>
@@ -89,8 +131,9 @@
         </button>
       </div>
       <button class="tool-button" data-tool="shape" data-label="Shape" type="button" id="shapeToolButton">
-        <span class="material-symbols-outlined">category</span>
+        <span class="material-symbols-outlined" id="shapeToolIcon">rectangle</span>
         <span>Shape</span>
+        <span class="tool-meta" id="shapeToolMeta">Rectangle</span>
       </button>
       <button class="tool-button" data-tool="image" data-label="Image" type="button">
         <span class="material-symbols-outlined">image</span>
@@ -117,13 +160,60 @@
             <h1 id="heroTitle">Your Sunroom Canvas</h1>
             <p class="hero-copy" id="heroCopy">Create a board, share its code, and collaborate across your RAFT-backed cluster in real time.</p>
           </div>
-          <label class="search-pill dashboard-search" for="boardSearchInput">
+          <label class="search-pill dashboard-search" id="dashboardSearchShell" for="boardSearchInput">
             <span class="material-symbols-outlined">search</span>
             <input id="boardSearchInput" type="text" placeholder="Search boards...">
           </label>
         </div>
 
-        <div class="dashboard-grid">
+        <section class="dashboard-onboarding surface-card" id="dashboardOnboarding">
+          <div class="onboarding-step">
+            <span class="onboarding-index">1</span>
+            <div>
+              <strong>Create</strong>
+              <p>Start blank or pick a ready-made workflow template.</p>
+            </div>
+          </div>
+          <div class="onboarding-step">
+            <span class="onboarding-index">2</span>
+            <div>
+              <strong>Share</strong>
+              <p>Copy the room code or URL and invite teammates instantly.</p>
+            </div>
+          </div>
+          <div class="onboarding-step">
+            <span class="onboarding-index">3</span>
+            <div>
+              <strong>Collaborate</strong>
+              <p>Draw, add notes, and keep edits synced across the cluster.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="stats-row" id="dashboardStats" aria-label="Workspace stats">
+          <article class="stat-card surface-card">
+            <span class="stat-label">Boards</span>
+            <strong class="stat-value" id="statTotalBoards">0</strong>
+            <p class="stat-note">All saved workspaces</p>
+          </article>
+          <article class="stat-card surface-card">
+            <span class="stat-label">Favorites</span>
+            <strong class="stat-value" id="statFavoriteBoards">0</strong>
+            <p class="stat-note">Pinned for quick return</p>
+          </article>
+          <article class="stat-card surface-card">
+            <span class="stat-label">Archived</span>
+            <strong class="stat-value" id="statArchivedBoards">0</strong>
+            <p class="stat-note">Out of the active flow</p>
+          </article>
+          <article class="stat-card surface-card stat-card-connection">
+            <span class="stat-label">Cluster</span>
+            <strong class="stat-value" id="statConnection">Checking...</strong>
+            <p class="stat-note">Live sync confidence</p>
+          </article>
+        </section>
+
+        <div class="dashboard-grid" id="dashboardGrid">
           <article class="surface-card collaborative-card">
             <div>
               <h2>Live Collaboration</h2>
@@ -144,30 +234,80 @@
           </article>
 
           <article class="surface-card templates-card">
-            <h2>New Template</h2>
-            <p>Start from a ready-made board and share it right away.</p>
+            <h2>Template Library</h2>
+            <p>Browse structured starting points for retros, journeys, and planning.</p>
             <div class="template-miniature">
               <span></span>
               <span></span>
               <span></span>
             </div>
-            <button class="button button-outline card-button" id="exploreTemplatesButton" type="button">Explore Gallery</button>
+            <button class="button button-outline card-button" id="exploreTemplatesButton" type="button">Explore Templates</button>
           </article>
         </div>
 
-        <section class="boards-section">
+        <section class="template-library-section" id="templateLibrarySection" hidden>
+          <div class="section-heading">
+            <div>
+              <h2>Template Library</h2>
+              <p class="section-copy" id="templateLibraryMeta">Choose a starter and launch a board with structure already in place.</p>
+            </div>
+            <button class="button button-primary-dark" id="useSelectedTemplateButton" type="button">Use Selected Template</button>
+          </div>
+
+          <div class="chip-row">
+            <button class="chip chip-active" data-template-filter="all" type="button">All Templates</button>
+            <button class="chip" data-template-filter="agile" type="button">Agile</button>
+            <button class="chip" data-template-filter="ideation" type="button">Ideation</button>
+            <button class="chip" data-template-filter="planning" type="button">Planning</button>
+            <button class="chip" data-template-filter="custom" type="button">Saved by you</button>
+          </div>
+
+          <div class="template-grid" id="templateGrid" aria-live="polite"></div>
+        </section>
+
+        <section class="boards-section" id="boardsSection">
           <div class="section-heading">
             <div>
               <h2 id="boardHeading">Saved Boards</h2>
               <p class="section-copy" id="boardMeta">Loading boards...</p>
             </div>
-            <div class="view-toggle">
-              <button class="icon-button is-soft" id="gridViewButton" type="button" aria-label="Grid view">
-                <span class="material-symbols-outlined">grid_view</span>
-              </button>
-              <button class="icon-button" id="listViewButton" type="button" aria-label="List view">
-                <span class="material-symbols-outlined">view_list</span>
-              </button>
+          </div>
+
+          <div class="board-toolbar surface-subtle">
+            <div class="board-toolbar-filters">
+              <button class="chip chip-active" data-board-filter="recent" type="button">Recent</button>
+              <button class="chip" data-board-filter="favorites" type="button">Favorites</button>
+            </div>
+
+            <div class="board-toolbar-actions">
+              <label class="sort-field" for="boardSortSelect">
+                <span>Sort</span>
+                <select class="role-select" id="boardSortSelect">
+                  <option value="recent">Recently updated</option>
+                  <option value="alphabetical">A to Z</option>
+                  <option value="created">Newest created</option>
+                </select>
+              </label>
+              <div class="view-toggle">
+                <button class="icon-button is-soft" id="gridViewButton" type="button" aria-label="Grid view">
+                  <span class="material-symbols-outlined">grid_view</span>
+                </button>
+                <button class="icon-button" id="listViewButton" type="button" aria-label="List view">
+                  <span class="material-symbols-outlined">view_list</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="first-run-empty surface-card" id="dashboardWelcomeEmpty" hidden>
+            <div>
+              <p class="eyebrow">Start Here</p>
+              <h2>Your first board is one click away</h2>
+              <p>Open a blank canvas for freeform thinking or start with a template when you want instant structure.</p>
+            </div>
+            <div class="hero-actions">
+              <button class="button button-primary" id="startBlankBoardButton" type="button">Start Blank Board</button>
+              <button class="button button-ghost" id="openTemplatesEmptyButton" type="button">Use Template</button>
             </div>
           </div>
 
@@ -180,7 +320,7 @@
               <p>Start from scratch</p>
             </button>
           </div>
-          <p class="empty-state" id="boardEmptyState" hidden>No boards match your current search.</p>
+          <p class="empty-state" id="boardEmptyState" hidden>No boards match your current filters.</p>
         </section>
       </section>
 
@@ -190,7 +330,11 @@
         <div class="server-info-panel" id="serverInfoPanel">
           <div class="server-status-row">
             <span class="status-dot" id="statusDot"></span>
-            <span id="statusText">Connecting...</span>
+            <span class="status-pill-inline" id="statusText">Connecting...</span>
+          </div>
+          <div class="server-status-row" id="queueStatusRow" hidden>
+            <span class="material-symbols-outlined">cloud_off</span>
+            <span id="queueStatusText">Offline edits queued: 0</span>
           </div>
           <div class="server-leader-row" id="leaderRow" hidden>
             <span class="material-symbols-outlined leader-icon">dns</span>
@@ -229,6 +373,26 @@
           </div>
         </div>
 
+        <aside class="inspector-panel surface-card" id="inspectorPanel">
+          <div class="inspector-header">
+            <div>
+              <p class="eyebrow">Inspector</p>
+              <h2 id="inspectorTitle">Nothing selected</h2>
+              <p id="inspectorSubtitle">Select an item or use the draw tool to tune the next mark.</p>
+            </div>
+            <button class="icon-button" id="inspectorShortcutButton" type="button" aria-label="Open shortcuts">
+              <span class="material-symbols-outlined">keyboard</span>
+            </button>
+          </div>
+
+          <div class="inspector-content" id="inspectorContent"></div>
+
+          <div class="inspector-actions">
+            <button class="button button-ghost" id="inspectorDuplicateButton" type="button">Duplicate</button>
+            <button class="button button-ghost board-action-danger" id="inspectorDeleteButton" type="button">Delete</button>
+          </div>
+        </aside>
+
         <div class="zoom-controls glass-pill">
           <button class="icon-button" id="zoomOutButton" type="button" aria-label="Zoom out">
             <span class="material-symbols-outlined">remove</span>
@@ -245,74 +409,11 @@
     </main>
 
     <section class="overlay-stack" id="overlayStack" aria-label="Connected dialogs" hidden>
-      <article class="modal modal-templates" id="templatesPanel" hidden>
-        <div class="modal-header">
-          <div>
-            <h2>Pick a template</h2>
-            <p>Kickstart a new shared board with a starter layout.</p>
-          </div>
-          <button class="icon-button" id="closeTemplatesButton" type="button" aria-label="Close templates">
-            <span class="material-symbols-outlined">close</span>
-          </button>
-        </div>
-
-        <div class="chip-row">
-          <button class="chip chip-active" data-template-filter="all" type="button">All Templates</button>
-          <button class="chip" data-template-filter="agile" type="button">Agile</button>
-          <button class="chip" data-template-filter="ideation" type="button">Ideation</button>
-          <button class="chip" data-template-filter="planning" type="button">Planning</button>
-          <button class="chip" data-template-filter="custom" type="button">Saved by you</button>
-        </div>
-
-        <div class="template-grid" id="templateGrid">
-          <button class="template-card" data-template-name="Retrospective" data-template-category="agile" type="button">
-            <div class="template-visual retro"></div>
-            <h3>Retrospective</h3>
-            <p>Reflect on wins, blockers, and next steps.</p>
-          </button>
-          <button class="template-card" data-template-name="Kanban Board" data-template-category="agile" type="button">
-            <div class="template-visual kanban"></div>
-            <h3>Kanban Board</h3>
-            <p>Organize work visually in columns.</p>
-          </button>
-          <button class="template-card" data-template-name="Brainstorming" data-template-category="ideation" type="button">
-            <div class="template-visual brainstorm"></div>
-            <h3>Brainstorming</h3>
-            <p>Scatter ideas freely, then sort them later.</p>
-          </button>
-          <button class="template-card" data-template-name="User Journey" data-template-category="planning" type="button">
-            <div class="template-visual journey"></div>
-            <h3>User Journey</h3>
-            <p>Map the path from entry point to outcome.</p>
-          </button>
-          <button class="template-card" data-template-name="Flowchart" data-template-category="planning" type="button">
-            <div class="template-visual flow"></div>
-            <h3>Flowchart</h3>
-            <p>Describe systems, decisions, and handoffs.</p>
-          </button>
-          <button class="template-card" data-template-name="Blank Canvas" data-template-category="ideation" type="button">
-            <div class="template-visual blank"></div>
-            <h3>Blank Canvas</h3>
-            <p>No rules, just a fresh collaborative surface.</p>
-          </button>
-        </div>
-
-        <div class="templates-footer">
-          <div class="templates-footer-meta">
-            <span>Templates start a board with server-backed starter content.</span>
-          </div>
-          <div class="templates-footer-actions">
-            <button class="button button-ghost" id="cancelTemplatesButton" type="button">Cancel</button>
-            <button class="button button-primary-dark" id="exploreAllTemplatesButton" type="button">Use Selected Template</button>
-          </div>
-        </div>
-      </article>
-
-      <article class="modal modal-share" id="sharePanel" hidden>
+      <article class="modal modal-share" id="sharePanel" hidden role="dialog" aria-modal="true" aria-labelledby="sharePanelTitle" tabindex="-1">
         <div class="modal-header">
           <div>
             <p class="eyebrow">Sharing</p>
-            <h2>Share &amp; Collaborate</h2>
+            <h2 id="sharePanelTitle">Share &amp; Collaborate</h2>
             <p>Use the stable room code or full board URL to invite collaborators.</p>
           </div>
           <button class="icon-button" id="closeShareButton" type="button" aria-label="Close share dialog">
@@ -329,13 +430,32 @@
               <option value="viewer">Viewer</option>
             </select>
           </div>
-          <div class="share-row">
-            <div class="share-input">
-              <span class="material-symbols-outlined">link</span>
-              <input id="shareLinkInput" type="text" readonly>
+
+          <div class="share-key-grid">
+            <div class="share-key-card">
+              <label for="shareCodeInput">Room code</label>
+              <div class="share-row">
+                <div class="share-input share-input-code">
+                  <span class="material-symbols-outlined">key</span>
+                  <input id="shareCodeInput" type="text" readonly>
+                </div>
+                <button class="button button-primary" id="copyShareCodeButton" type="button">Copy</button>
+              </div>
             </div>
-            <button class="button button-primary" id="copyLinkButton" type="button">Copy</button>
+
+            <div class="share-key-card">
+              <label for="shareLinkInput">Share link</label>
+              <div class="share-row">
+                <div class="share-input">
+                  <span class="material-symbols-outlined">link</span>
+                  <input id="shareLinkInput" type="text" readonly>
+                </div>
+                <button class="button button-primary" id="copyLinkButton" type="button">Copy</button>
+              </div>
+            </div>
           </div>
+
+          <p class="share-copy-feedback" id="shareCopyFeedback" hidden>Copied</p>
           <p class="share-note">Anyone on the same network who can reach this host can join with the link or code.</p>
         </div>
 
@@ -354,11 +474,11 @@
         </div>
       </article>
 
-      <article class="modal modal-share" id="historyPanel" hidden>
+      <article class="modal modal-share" id="historyPanel" hidden role="dialog" aria-modal="true" aria-labelledby="historyPanelTitle" tabindex="-1">
         <div class="modal-header">
           <div>
             <p class="eyebrow">Timeline</p>
-            <h2>Board History</h2>
+            <h2 id="historyPanelTitle">Board History</h2>
             <p>Recent committed changes across the cluster.</p>
           </div>
           <button class="icon-button" id="closeHistoryButton" type="button" aria-label="Close history dialog">
@@ -376,6 +496,47 @@
         <div class="access-list">
           <h3>Recent events</h3>
           <div id="historyList"></div>
+        </div>
+      </article>
+
+      <article class="modal modal-help" id="helpPanel" hidden role="dialog" aria-modal="true" aria-labelledby="helpPanelTitle" tabindex="-1">
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow">Help &amp; Shortcuts</p>
+            <h2 id="helpPanelTitle">Move faster in Sunroom Canvas</h2>
+            <p>Use the keyboard when you want speed and the inspector when you want precision.</p>
+          </div>
+          <button class="icon-button" id="closeHelpButton" type="button" aria-label="Close help dialog">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        <div class="help-grid">
+          <div class="surface-subtle">
+            <h3>Core shortcuts</h3>
+            <div class="help-shortcuts">
+              <div><kbd>Delete</kbd><span>Delete the selected item</span></div>
+              <div><kbd>Esc</kbd><span>Clear the current selection</span></div>
+              <div><kbd>Ctrl</kbd> + <kbd>D</kbd><span>Duplicate the selected item</span></div>
+              <div><kbd>+</kbd><span>Zoom in</span></div>
+              <div><kbd>-</kbd><span>Zoom out</span></div>
+              <div><kbd>0</kbd><span>Reset zoom</span></div>
+              <div><kbd>Space</kbd><span>Hold to pan the canvas</span></div>
+            </div>
+          </div>
+
+          <div class="surface-subtle">
+            <h3>Fast start</h3>
+            <ol class="help-steps">
+              <li>Create a board or join with a room code.</li>
+              <li>Use the toolbar to draw, add notes, shapes, text, or images.</li>
+              <li>Open Share to copy the link or change the default collaborator role.</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="share-footer">
+          <button class="button button-primary" id="doneHelpButton" type="button">Back to board</button>
         </div>
       </article>
     </section>

@@ -18,6 +18,7 @@ test.describe("Sunroom Canvas collaboration", () => {
 
     await page.click("#backToDashboardButton");
     await expect(page.locator("#dashboardPanel")).toBeVisible();
+    await page.waitForTimeout(1500);
 
     await page.locator(".board-card:not(.board-card-create)").first().click();
     await expect(page.locator("#roomCodeValue")).toHaveText(roomCode || "");
@@ -113,5 +114,75 @@ test.describe("Sunroom Canvas collaboration", () => {
     await expect(page2.locator(".sticky-note.canvas-item")).toHaveCount(0);
 
     await page2.close();
+  });
+
+  test("creates a board from the template library and seeds the canvas", async ({ page }) => {
+    await page.goto("/");
+    await page.click('.topnav a[data-view="templates"]');
+    await expect(page.locator("#templateLibrarySection")).toBeVisible();
+
+    await page.locator('.template-card:has-text("Kanban Board")').click();
+    await page.click("#useSelectedTemplateButton");
+
+    await expect(page.locator("#canvasPanel")).toBeVisible();
+    await expect(page.locator(".canvas-shape.canvas-item")).toHaveCount(3);
+    await expect(page.locator(".sticky-note.canvas-item")).toHaveCount(3);
+  });
+
+  test("filters favorites and archives boards from the dashboard", async ({ page }) => {
+    await page.goto("/");
+    await page.click("#newBoardButton");
+    await expect(page.locator("#canvasPanel")).toBeVisible();
+
+    await page.click("#backToDashboardButton");
+    await expect(page.locator("#dashboardPanel")).toBeVisible();
+    await page.waitForTimeout(1500);
+
+    await expect(page.locator(".board-card:not(.board-card-create)").first()).toBeVisible();
+    await page.locator('.board-card:not(.board-card-create) [data-board-action="favorite"]').first().click();
+
+    await page.click('[data-board-filter="favorites"]');
+    await expect(page.locator(".board-card:not(.board-card-create)").first()).toBeVisible();
+
+    await page.locator('.board-card:not(.board-card-create) [data-board-action="archive"]').first().click();
+    await page.click('.topnav a[data-view="archives"]');
+    await expect(page.locator(".board-card:not(.board-card-create)").first()).toBeVisible();
+  });
+
+  test("updates note content from the inspector", async ({ page }) => {
+    await page.goto("/");
+    await page.click("#createRoomButton");
+    await expect(page.locator("#canvasPanel")).toBeVisible();
+    await page.click("#doneShareButton");
+
+    await page.click('[data-tool="note"]');
+    await page.locator("#canvasViewport").click({ position: { x: 220, y: 220 } });
+    await expect(page.locator(".sticky-note.canvas-item")).toHaveCount(1);
+    await page.locator(".sticky-note.canvas-item").first().click();
+
+    await expect(page.locator("#inspectorTitle")).toHaveText("Sticky note");
+    await page.locator('#inspectorContent [data-field="title"]').fill("Updated note");
+    await page.locator('#inspectorContent [data-field="body"]').fill("Inspector driven content");
+
+    await expect(page.locator(".sticky-note.canvas-item h3")).toContainText("Updated note");
+    await expect(page.locator(".sticky-note.canvas-item p")).toContainText("Inspector driven content");
+  });
+
+  test("shows mobile toolbar behavior and share copy feedback", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/");
+    await page.click("#createRoomButton");
+
+    await expect(page.locator("#sharePanel")).toBeVisible();
+    await expect(page.locator("#canvasOverflowButton")).toBeVisible();
+
+    await page.click("#copyShareCodeButton");
+    await expect(page.locator("#copyShareCodeButton")).toHaveText("Copied");
+    await expect(page.locator("#shareCopyFeedback")).toContainText("Room code copied");
+
+    const toolbarBox = await page.locator("#toolbar").boundingBox();
+    expect(toolbarBox).toBeTruthy();
+    expect(toolbarBox.y).toBeGreaterThan(700);
   });
 });

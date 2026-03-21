@@ -24,12 +24,18 @@ function cloneValue(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+function normalizeColor(value, fallback) {
+  const normalized = String(value || "").trim();
+  return normalized || fallback;
+}
+
 export class CanvasController {
   constructor({
     elements,
     onCreateItem,
     onUpdateItem,
     onDeleteItem,
+    onDuplicateSelection,
     onAddStroke,
     onRequestImage,
     onToast,
@@ -40,6 +46,7 @@ export class CanvasController {
     this.onCreateItem = onCreateItem;
     this.onUpdateItem = onUpdateItem;
     this.onDeleteItem = onDeleteItem;
+    this.onDuplicateSelection = onDuplicateSelection;
     this.onAddStroke = onAddStroke;
     this.onRequestImage = onRequestImage;
     this.onToast = onToast;
@@ -48,6 +55,10 @@ export class CanvasController {
 
     this.tool = "draw";
     this.shapeType = "rectangle";
+    this.drawStyle = {
+      color: "#854e09",
+      width: 3,
+    };
     this.zoom = 1;
     this.panX = 0;
     this.panY = 0;
@@ -106,6 +117,7 @@ export class CanvasController {
       },
       true
     );
+
     drawingLayer.addEventListener("mousedown", (event) => event.preventDefault());
 
     window.addEventListener("keydown", (event) => this.handleKeyDown(event));
@@ -113,12 +125,7 @@ export class CanvasController {
 
     zoomOutButton.addEventListener("click", () => this.setZoom(this.zoom * 0.9));
     zoomInButton.addEventListener("click", () => this.setZoom(this.zoom * 1.1));
-    zoomResetButton.addEventListener("click", () => {
-      this.zoom = 1;
-      this.panX = 0;
-      this.panY = 0;
-      this.applyTransform();
-    });
+    zoomResetButton.addEventListener("click", () => this.resetViewport());
   }
 
   setBoard(board) {
@@ -136,6 +143,7 @@ export class CanvasController {
     for (const stroke of this.board.strokes || []) {
       this.renderStroke(stroke);
     }
+
     this.renderRemoteSelections();
     this.renderRemoteCursors();
     this.selectItem(this.selectedItemId, { silent: true });
@@ -152,6 +160,7 @@ export class CanvasController {
         this.decorateItemElement(element, item);
       }
     }
+    this.updateCursor();
   }
 
   setLocalParticipant(participant) {
@@ -174,6 +183,21 @@ export class CanvasController {
     };
   }
 
+  getSelectedItem() {
+    return this.getBoardItem(this.selectedItemId);
+  }
+
+  setDrawStyle(style = {}) {
+    this.drawStyle = {
+      color: normalizeColor(style.color, this.drawStyle.color || "#854e09"),
+      width: Math.max(1, Math.min(24, Number(style.width || this.drawStyle.width || 3))),
+    };
+  }
+
+  getDrawStyle() {
+    return { ...this.drawStyle };
+  }
+
   clearCanvas() {
     this.elements.canvasStage.querySelectorAll(".canvas-item, .shape-preview").forEach((element) => element.remove());
     this.elements.drawingLayer.innerHTML = "";
@@ -192,6 +216,13 @@ export class CanvasController {
 
   setZoom(nextZoom) {
     this.zoom = Math.max(0.3, Math.min(3.5, nextZoom));
+    this.applyTransform();
+  }
+
+  resetViewport() {
+    this.zoom = 1;
+    this.panX = 0;
+    this.panY = 0;
     this.applyTransform();
   }
 
@@ -241,6 +272,27 @@ export class CanvasController {
     this.onCursorMove?.(point);
   }
 
+  isTypingTarget(target) {
+    if (!target) {
+      return false;
+    }
+    if (target.closest("[contenteditable='true']")) {
+      return true;
+    }
+    const tagName = target.tagName;
+    return tagName === "INPUT" || tagName === "TEXTAREA" || tagName === "SELECT";
+  }
+
+  clearTransientState() {
+    this.panState = null;
+    this.dragState = null;
+    this.drawState?.path?.remove();
+    this.drawState = null;
+    this.previewShape?.remove();
+    this.previewShape = null;
+    this.shapeState = null;
+  }
+
   handleViewportMouseDown(event) {
     if (event.button !== 0 && event.button !== 1) {
       return;
@@ -263,8 +315,8 @@ export class CanvasController {
       const point = this.canvasPoint(event);
       const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
       path.setAttribute("fill", "none");
-      path.setAttribute("stroke", "#854e09");
-      path.setAttribute("stroke-width", "3");
+      path.setAttribute("stroke", this.drawStyle.color);
+      path.setAttribute("stroke-width", String(this.drawStyle.width));
       path.setAttribute("stroke-linecap", "round");
       path.setAttribute("stroke-linejoin", "round");
       path.setAttribute("data-preview", "true");
@@ -341,8 +393,8 @@ export class CanvasController {
         this.onAddStroke({
           id: makeStrokeId(),
           points,
-          color: "#854e09",
-          width: 3,
+          color: this.drawStyle.color,
+          width: this.drawStyle.width,
         });
       }
     }
@@ -376,6 +428,8 @@ export class CanvasController {
         height,
         shapeKind: this.shapeType,
         label: this.shapeType === "line" || this.shapeType === "arrow" ? "" : this.shapeType,
+        fillColor: this.shapeType === "line" || this.shapeType === "arrow" ? "transparent" : "rgba(171, 216, 239, 0.42)",
+        borderColor: "#346175",
       });
     }
   }
@@ -389,7 +443,7 @@ export class CanvasController {
       return;
     }
     if (this.tool === "select") {
-      this.selectItem(null);
+      this.clearSelection();
       return;
     }
     if (!this.permissions.canEdit) {
@@ -468,18 +522,51 @@ export class CanvasController {
   }
 
   handleKeyDown(event) {
-    if (event.code === "Space" && !this.spacePressed) {
+    const typing = this.isTypingTarget(event.target);
+
+    if (event.code === "Space" && !typing && !this.spacePressed) {
       this.spacePressed = true;
       this.updateCursor();
     }
 
+    if (typing && event.key !== "Escape") {
+      return;
+    }
+
     if ((event.key === "Delete" || event.key === "Backspace") && this.selectedItemId && this.permissions.canEdit) {
-      const active = document.activeElement;
-      if (active && active.getAttribute("contenteditable") === "true") {
-        return;
-      }
+      event.preventDefault();
       this.onDeleteItem(this.selectedItemId);
-      this.selectItem(null);
+      this.clearSelection();
+      return;
+    }
+
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "d" && this.selectedItemId && this.permissions.canEdit) {
+      event.preventDefault();
+      this.onDuplicateSelection?.(this.selectedItemId, this.getBoardItem(this.selectedItemId));
+      return;
+    }
+
+    if ((event.key === "+" || event.key === "=") && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      this.setZoom(this.zoom * 1.1);
+      return;
+    }
+
+    if ((event.key === "-" || event.key === "_") && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      this.setZoom(this.zoom * 0.9);
+      return;
+    }
+
+    if (event.key === "0" && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      this.resetViewport();
+      return;
+    }
+
+    if (event.key === "Escape") {
+      this.clearTransientState();
+      this.clearSelection();
     }
   }
 
@@ -494,6 +581,10 @@ export class CanvasController {
     return this.board?.items?.find((item) => item.id === itemId) || null;
   }
 
+  clearSelection(options = {}) {
+    this.selectItem(null, options);
+  }
+
   selectItem(itemId, options = {}) {
     if (this.selectedItemId && this.items.get(this.selectedItemId)) {
       this.items.get(this.selectedItemId).classList.remove("selected");
@@ -503,7 +594,7 @@ export class CanvasController {
       this.items.get(itemId).classList.add("selected");
     }
     if (!options.silent) {
-      this.onSelectionChange?.(itemId);
+      this.onSelectionChange?.(itemId, this.getBoardItem(itemId));
     }
   }
 
@@ -543,6 +634,7 @@ export class CanvasController {
     if (!this.board || event.boardId !== this.board.id) {
       return;
     }
+
     switch (event.type) {
       case "item:create":
         this.board.items.push(event.item);
@@ -612,6 +704,7 @@ export class CanvasController {
   renderRemoteCursors() {
     this.cursorLayer.innerHTML = "";
     this.cursorElements.clear();
+
     for (const cursor of this.board?.cursors || []) {
       if (!cursor?.participantId || cursor.participantId === this.localParticipant?.participantId) {
         continue;
@@ -632,6 +725,7 @@ export class CanvasController {
   renderRemoteSelections() {
     this.selectionLayer.innerHTML = "";
     this.selectionElements.clear();
+
     for (const selection of this.board?.selections || []) {
       if (!selection?.itemId || selection.participantId === this.localParticipant?.participantId) {
         continue;
@@ -658,6 +752,7 @@ export class CanvasController {
     this.items.delete(itemId);
     if (this.selectedItemId === itemId) {
       this.selectedItemId = null;
+      this.onSelectionChange?.(null, null);
     }
     this.renderRemoteSelections();
   }
@@ -774,17 +869,20 @@ export class CanvasController {
     }
 
     element.dataset.shapeKind = item.shapeKind || "rectangle";
+    const fillColor = normalizeColor(item.fillColor, "rgba(171, 216, 239, 0.42)");
+    const borderColor = normalizeColor(item.borderColor, "#346175");
     const label = element.querySelector(".shape-label");
     label.textContent = item.label || "";
     const svg = element.querySelector("svg");
     svg.innerHTML = "";
+
     if (item.shapeKind === "line" || item.shapeKind === "arrow") {
       const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
       line.setAttribute("x1", "4");
       line.setAttribute("y1", "50");
       line.setAttribute("x2", item.shapeKind === "arrow" ? "88" : "96");
       line.setAttribute("y2", "50");
-      line.setAttribute("stroke", "#346175");
+      line.setAttribute("stroke", borderColor);
       line.setAttribute("stroke-width", "6");
       line.setAttribute("stroke-linecap", "round");
       svg.appendChild(line);
@@ -792,14 +890,19 @@ export class CanvasController {
       if (item.shapeKind === "arrow") {
         const arrowHead = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
         arrowHead.setAttribute("points", "96,50 78,40 78,60");
-        arrowHead.setAttribute("fill", "#346175");
+        arrowHead.setAttribute("fill", borderColor);
         svg.appendChild(arrowHead);
       }
+
+      element.style.background = "transparent";
+      element.style.borderColor = "transparent";
       element.classList.add("is-line-shape");
       return;
     }
 
     element.classList.remove("is-line-shape");
-    element.style.borderRadius = item.shapeKind === "circle" ? "50%" : "24px";
+    element.style.background = fillColor;
+    element.style.borderColor = borderColor;
+    element.style.borderRadius = item.shapeKind === "circle" ? "999px" : "24px";
   }
 }
