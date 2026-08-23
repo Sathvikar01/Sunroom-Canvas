@@ -10,12 +10,56 @@ That means the simplest Render deployment is one Web Service, not separate front
 
 ## Local Run
 
+`npm start` is a single-node workflow only. Do not launch `node server.js` multiple times from the same repo and expect a cluster. If you need multiple nodes locally, use Docker Compose or `npm run dev:cluster`.
+
 ```bash
 npm install
 npm start
 ```
 
 Open `http://127.0.0.1:8080/`.
+
+## Local Cluster
+
+Docker Compose is the preferred local cluster workflow because it gives you one stable frontend entrypoint and keeps the three RAFT nodes isolated behind it.
+
+### Docker Compose
+
+```bash
+docker compose up -d --build
+```
+
+Open the app at:
+
+- `http://127.0.0.1:3000`
+
+Cluster nodes remain available for direct inspection at:
+
+- `http://127.0.0.1:9081`
+- `http://127.0.0.1:9082`
+- `http://127.0.0.1:9083`
+
+Stop and remove the local cluster with:
+
+```bash
+docker compose down -v
+```
+
+### Process-Based Cluster
+
+If you want a lightweight host-process cluster instead of Docker:
+
+```bash
+npm run dev:cluster
+```
+
+That starts three nodes with separate `NODE_ID`, `PORT`, `PEER_URLS`, and `DATA_DIR` values.
+
+### What Not To Do
+
+- Do not start multiple plain `node server.js` processes from the same repo.
+- Do not rely on automatic port hopping to create extra nodes.
+- Do not share one `DATA_DIR` across multiple live processes.
 
 ## Render Deployment
 

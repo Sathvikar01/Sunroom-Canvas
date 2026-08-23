@@ -1,0 +1,10 @@
+node_modules
+npm-debug.log
+data
+output
+test-results
+.tmp-tests
+.playwright-cli
+.git
+.gitignore
+context.md

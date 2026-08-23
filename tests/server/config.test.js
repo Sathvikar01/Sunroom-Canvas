@@ -54,14 +54,37 @@ test("loadConfig prefers explicit PUBLIC_ORIGIN and DATA_DIR over Render default
       NODE_ID: "node-render",
       PORT: "10000",
       PUBLIC_ORIGIN: "https://custom.example.com/",
+      NODE_URL: "http://sunroom-node-1:8080/",
       DATA_DIR: "/custom/data",
+      ALLOW_PORT_RETRY: "true",
       RENDER: "true",
       RENDER_EXTERNAL_URL: "https://sunroom-canvas.onrender.com/",
     },
     () => {
       const config = loadConfig();
       assert.equal(config.publicOrigin, "https://custom.example.com");
+      assert.equal(config.nodeUrl, "http://sunroom-node-1:8080");
       assert.equal(config.dataDir, "/custom/data");
+      assert.equal(config.allowPortRetry, true);
+    }
+  );
+});
+
+test("loadConfig defaults nodeUrl to publicOrigin and disables port retry", () => {
+  withEnv(
+    {
+      NODE_ID: "node-local",
+      PORT: "10001",
+      PUBLIC_ORIGIN: "http://127.0.0.1:10001/",
+      NODE_URL: undefined,
+      ALLOW_PORT_RETRY: undefined,
+      RENDER: undefined,
+      RENDER_EXTERNAL_URL: undefined,
+    },
+    () => {
+      const config = loadConfig();
+      assert.equal(config.nodeUrl, "http://127.0.0.1:10001");
+      assert.equal(config.allowPortRetry, false);
     }
   );
 });

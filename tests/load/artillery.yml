@@ -1,0 +1,131 @@
+config:
+  target: "http://127.0.0.1:8080"
+  phases:
+    - duration: 10
+      arrivalRate: 10
+      name: "Warmup"
+    - duration: 20
+      arrivalRate: 50
+      name: "Ramp up"
+    - duration: 30
+      arrivalRate: 100
+      name: "Sustained load"
+    - duration: 10
+      arrivalRate: 10
+      name: "Cool down"
+  defaults:
+    headers:
+      Content-Type: "application/json"
+  ensure:
+    p95: 500
+    p99: 1000
+    maxErrorRate: 5
+
+scenarios:
+  - name: "Board lifecycle"
+    flow:
+      - post:
+          url: "/api/session"
+          json: {}
+          capture:
+            - json: "$.token"
+              as: "sessionToken"
+            - json: "$.clientId"
+              as: "clientId"
+      - get:
+          url: "/api/health"
+      - think: 1
+      - post:
+          url: "/api/boards"
+          headers:
+            x-sunroom-session-token: "{{ sessionToken }}"
+            x-sunroom-client-id: "{{ clientId }}"
+            x-sunroom-display-name: "Artillery User"
+          json:
+            title: "Artillery-Board-{{ $randomString() }}"
+          capture:
+            - json: "$.id"
+              as: "boardId"
+            - json: "$.boardId"
+              as: "boardId2"
+            - json: "$.roomCode"
+              as: "roomCode"
+      - think: 2
+      - get:
+          url: "/api/boards/{{ boardId }}"
+          headers:
+            x-sunroom-session-token: "{{ sessionToken }}"
+            x-sunroom-client-id: "{{ clientId }}"
+      - think: 1
+      - patch:
+          url: "/api/boards/{{ boardId }}"
+          headers:
+            x-sunroom-session-token: "{{ sessionToken }}"
+            x-sunroom-client-id: "{{ clientId }}"
+          json:
+            title: "Updated-{{ $randomString() }}"
+      - think: 1
+      - post:
+          url: "/api/rooms/join"
+          headers:
+            x-sunroom-session-token: "{{ sessionToken }}"
+            x-sunroom-client-id: "{{ clientId }}"
+          json:
+            roomCode: "{{ roomCode }}"
+      - think: 2
+      - get:
+          url: "/api/templates"
+      - think: 1
+      - post:
+          url: "/api/boards/{{ boardId }}/touch"
+          headers:
+            x-sunroom-session-token: "{{ sessionToken }}"
+            x-sunroom-client-id: "{{ clientId }}"
+          json: {}
+      - think: 1
+      - get:
+          url: "/api/boards/{{ boardId }}/history"
+          headers:
+            x-sunroom-session-token: "{{ sessionToken }}"
+            x-sunroom-client-id: "{{ clientId }}"
+
+  - name: "Read-only users"
+    weight: 3
+    flow:
+      - post:
+          url: "/api/session"
+          json: {}
+          capture:
+            - json: "$.token"
+              as: "sessionToken"
+            - json: "$.clientId"
+              as: "clientId"
+      - get:
+          url: "/api/boards"
+          headers:
+            x-sunroom-session-token: "{{ sessionToken }}"
+            x-sunroom-client-id: "{{ clientId }}"
+      - think: 2
+      - get:
+          url: "/api/templates"
+      - think: 1
+      - get:
+          url: "/api/health"
+      - think: 3
+      - get:
+          url: "/api/boards"
+          headers:
+            x-sunroom-session-token: "{{ sessionToken }}"
+            x-sunroom-client-id: "{{ clientId }}"
+
+  - name: "Cluster health checks"
+    weight: 2
+    flow:
+      - get:
+          url: "/api/health"
+      - think: 1
+      - get:
+          url: "/api/cluster-status"
+      - think: 2
+      - get:
+          url: "/api/health"

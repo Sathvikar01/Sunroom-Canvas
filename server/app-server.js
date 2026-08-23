@@ -1,4 +1,5 @@
 const http = require("node:http");
+const crypto = require("node:crypto");
 const path = require("node:path");
 
 const express = require("express");
@@ -24,15 +25,58 @@ function buildShareUrl(origin, boardId, roomCode) {
   return `${origin}/?board=${encodeURIComponent(boardId)}&room=${encodeURIComponent(roomCode)}`;
 }
 
-function sanitizeIdentityValue(value, fallback = "") {
-  const normalized = String(value || "").trim();
+function sanitizeText(value, fallback = "", maxLength = 120) {
+  const normalized = String(value || "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
   return normalized || fallback;
 }
 
-function parseClientContext(req) {
+function sanitizeIdentityValue(value, fallback = "") {
+  return sanitizeText(value, fallback, 80);
+}
+
+function encodeSession(payload, secret) {
+  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const signature = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
+  return `${encoded}.${signature}`;
+}
+
+function decodeSession(token, secret) {
+  const [encoded, signature] = String(token || "").split(".");
+  if (!encoded || !signature) {
+    return null;
+  }
+  const expected = crypto.createHmac("sha256", secret).update(encoded).digest();
+  let received;
+  try {
+    received = Buffer.from(signature, "base64url");
+  } catch (error) {
+    return null;
+  }
+  if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) {
+    return null;
+  }
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    return payload?.clientId && Number(payload.expiresAt) > Date.now() ? payload : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function parseClientContext(req, config) {
+  const token = req.headers["x-sunroom-session-token"];
+  const session = decodeSession(token, config.sessionSecret);
+  if (!session) {
+    throw createHttpError("A valid Sunroom session is required", 401);
+  }
   return {
-    clientId: sanitizeIdentityValue(req.headers["x-sunroom-client-id"], null),
+    clientId: session.clientId,
     displayName: sanitizeIdentityValue(req.headers["x-sunroom-display-name"], "Guest"),
+    sessionToken: String(token),
   };
 }
 
@@ -43,6 +87,9 @@ function getForwardHeaders(req) {
   }
   if (req.headers["x-sunroom-display-name"]) {
     headers["x-sunroom-display-name"] = String(req.headers["x-sunroom-display-name"]);
+  }
+  if (req.headers["x-sunroom-session-token"]) {
+    headers["x-sunroom-session-token"] = String(req.headers["x-sunroom-session-token"]);
   }
   return headers;
 }
@@ -55,12 +102,12 @@ function createBoardPayload(raftNode, options = {}) {
   return {
     boardId: generateId("board"),
     roomCode,
-    title: options.title || "Untitled Board",
+    title: sanitizeText(options.title, "Untitled Board", 160),
     createdAt: nowIso(),
     ownerClientId: options.ownerClientId || null,
     defaultRole: options.defaultRole === "viewer" ? "viewer" : "editor",
-    items: Array.isArray(options.items) ? options.items : [],
-    strokes: Array.isArray(options.strokes) ? options.strokes : [],
+    items: Array.isArray(options.items) ? options.items.slice(0, 2000).map((item) => normalizeItem(item, options.ownerClientId)) : [],
+    strokes: Array.isArray(options.strokes) ? options.strokes.slice(0, 2000).map((stroke) => normalizeStroke(stroke, options.ownerClientId)) : [],
   };
 }
 
@@ -74,11 +121,7 @@ function colorFromSeed(seed) {
   return palette[total % palette.length];
 }
 
-function extensionFromMime(contentType, fileName) {
-  const fileExtension = path.extname(fileName || "").trim();
-  if (fileExtension) {
-    return fileExtension.toLowerCase();
-  }
+function extensionFromMime(contentType) {
   const normalized = String(contentType || "").toLowerCase();
   if (normalized.includes("png")) {
     return ".png";
@@ -92,23 +135,27 @@ function extensionFromMime(contentType, fileName) {
   if (normalized.includes("webp")) {
     return ".webp";
   }
-  if (normalized.includes("svg")) {
-    return ".svg";
-  }
-  return ".bin";
+  return null;
 }
 
-function parseDataUrl(dataUrl) {
+function parseDataUrl(dataUrl, maxBytes) {
   const match = /^data:([^;]+);base64,(.+)$/i.exec(String(dataUrl || ""));
   if (!match) {
     const error = new Error("A base64 dataUrl payload is required for uploads");
     error.statusCode = 400;
     throw error;
   }
-  return {
-    contentType: match[1],
-    base64: match[2],
-  };
+  const contentType = String(match[1]).toLowerCase();
+  const extension = extensionFromMime(contentType);
+  if (!extension) {
+    throw createHttpError("Only PNG, JPEG, GIF, and WebP images are supported", 415);
+  }
+  const base64 = match[2];
+  const estimatedBytes = Math.floor((base64.length * 3) / 4);
+  if (!/^[a-zA-Z0-9+/]+={0,2}$/.test(base64) || estimatedBytes > maxBytes) {
+    throw createHttpError(`Image uploads are limited to ${Math.floor(maxBytes / 1024 / 1024)} MB`, 413);
+  }
+  return { contentType, base64, extension };
 }
 
 function buildBoardResponse(req, config, board) {
@@ -127,9 +174,100 @@ function createHttpError(message, statusCode = 400) {
   return error;
 }
 
+function finiteNumber(value, fallback = 0, min = -100000, max = 100000) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
+}
+
+function safeColor(value, fallback) {
+  const color = String(value || "").trim().slice(0, 64);
+  return /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|transparent)$/i.test(color) ? color : fallback;
+}
+
+function normalizePoint(point) {
+  return {
+    x: finiteNumber(point?.x),
+    y: finiteNumber(point?.y),
+  };
+}
+
+function normalizeStroke(stroke, clientId) {
+  const points = Array.isArray(stroke?.points) ? stroke.points.slice(0, 5000).map(normalizePoint) : [];
+  if (points.length < 2) {
+    throw createHttpError("A stroke requires at least two points", 400);
+  }
+  return {
+    id: sanitizeText(stroke?.id, generateId("stroke"), 100),
+    points,
+    color: safeColor(stroke?.color, "#854e09"),
+    width: finiteNumber(stroke?.width, 3, 1, 40),
+    createdAt: nowIso(),
+    authorId: clientId,
+  };
+}
+
+function normalizeItemPatch(patch, { creating = false } = {}) {
+  const source = patch && typeof patch === "object" ? patch : {};
+  const result = {};
+  for (const field of ["x", "y"]) {
+    if (creating || field in source) result[field] = finiteNumber(source[field]);
+  }
+  for (const field of ["width", "height"]) {
+    if (creating || field in source) result[field] = finiteNumber(source[field], field === "width" ? 240 : 120, 20, 5000);
+  }
+  for (const field of ["title", "body", "content", "label"]) {
+    if (field in source) result[field] = sanitizeText(source[field], "", field === "body" || field === "content" ? 12000 : 500);
+  }
+  if ("fontSize" in source) result.fontSize = finiteNumber(source.fontSize, 18, 10, 160);
+  if ("color" in source) result.color = safeColor(source.color, "#322e2a");
+  if ("fillColor" in source) result.fillColor = safeColor(source.fillColor, "transparent");
+  if ("borderColor" in source) result.borderColor = safeColor(source.borderColor, "#346175");
+  if ("shapeKind" in source) {
+    result.shapeKind = ["rectangle", "circle", "arrow", "line"].includes(source.shapeKind) ? source.shapeKind : "rectangle";
+  }
+  if (source.shapeVector && typeof source.shapeVector === "object") {
+    result.shapeVector = {
+      x1: finiteNumber(source.shapeVector.x1),
+      y1: finiteNumber(source.shapeVector.y1),
+      x2: finiteNumber(source.shapeVector.x2),
+      y2: finiteNumber(source.shapeVector.y2),
+    };
+  }
+  return result;
+}
+
+function normalizeItem(item, clientId) {
+  const type = ["note", "text", "shape", "image"].includes(item?.type) ? item.type : null;
+  if (!type) {
+    throw createHttpError("Unsupported canvas item type", 400);
+  }
+  if (type === "image" && (typeof item?.url !== "string" || !/^\/assets\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+\.(png|jpg|gif|webp)$/.test(item.url))) {
+    throw createHttpError("Images must reference an uploaded Sunroom asset", 400);
+  }
+  return {
+    ...normalizeItemPatch(item, { creating: true }),
+    id: sanitizeText(item?.id, generateId("item"), 100),
+    type,
+    ...(type === "image"
+      ? {
+          url: item.url,
+          assetId: sanitizeText(item.assetId, "", 100),
+          name: sanitizeText(item.name, "Board image", 160),
+          contentType: sanitizeText(item.contentType, "image/png", 80),
+        }
+      : {}),
+    createdAt: nowIso(),
+    updatedAt: nowIso(),
+    authorId: clientId,
+  };
+}
+
 function normalizeCommandPayload(message, boardId, clientContext) {
-  const opId = message.opId || generateId("op");
-  const payloadBoardId = message.boardId || boardId;
+  const opId = sanitizeText(message.opId, generateId("op"), 100);
+  if (message.boardId && message.boardId !== boardId) {
+    throw createHttpError("A socket may only update its connected board", 403);
+  }
+  const payloadBoardId = boardId;
 
   switch (message.type) {
     case "stroke:add":
@@ -140,12 +278,7 @@ function normalizeCommandPayload(message, boardId, clientContext) {
         type: "stroke.add",
         payload: {
           boardId: payloadBoardId,
-          stroke: {
-            ...message.stroke,
-            id: message.stroke?.id || generateId("stroke"),
-            createdAt: message.stroke?.createdAt || nowIso(),
-            authorId: clientContext.clientId,
-          },
+          stroke: normalizeStroke(message.stroke, clientContext.clientId),
         },
       };
     case "item:create":
@@ -156,13 +289,7 @@ function normalizeCommandPayload(message, boardId, clientContext) {
         type: "item.create",
         payload: {
           boardId: payloadBoardId,
-          item: {
-            ...message.item,
-            id: message.item?.id || generateId("item"),
-            createdAt: message.item?.createdAt || nowIso(),
-            updatedAt: message.item?.updatedAt || nowIso(),
-            authorId: clientContext.clientId,
-          },
+          item: normalizeItem(message.item, clientContext.clientId),
         },
       };
     case "item:update":
@@ -173,9 +300,9 @@ function normalizeCommandPayload(message, boardId, clientContext) {
         type: "item.update",
         payload: {
           boardId: payloadBoardId,
-          itemId: message.itemId,
+          itemId: sanitizeText(message.itemId, "", 100),
           patch: {
-            ...(message.patch || {}),
+            ...normalizeItemPatch(message.patch),
             updatedAt: nowIso(),
           },
         },
@@ -188,7 +315,7 @@ function normalizeCommandPayload(message, boardId, clientContext) {
         type: "item.delete",
         payload: {
           boardId: payloadBoardId,
-          itemId: message.itemId,
+          itemId: sanitizeText(message.itemId, "", 100),
         },
       };
     case "presence:cursor":
@@ -241,7 +368,12 @@ async function createAppServer() {
 
   const app = express();
   const server = http.createServer(app);
-  const webSocketServer = new WebSocketServer({ server, path: "/ws" });
+  const webSocketServer = new WebSocketServer({
+    server,
+    path: "/ws",
+    maxPayload: config.maxWsPayloadBytes,
+    perMessageDeflate: false,
+  });
 
   webSocketServer.on("error", (err) => {
     if (err.code === "EADDRINUSE") {
@@ -253,9 +385,24 @@ async function createAppServer() {
 
   const sockets = new Set();
   const boardSockets = new Map();
+  const heartbeatTimer = setInterval(() => {
+    for (const socket of sockets) {
+      if (socket.isAlive === false) {
+        socket.terminate();
+        continue;
+      }
+      socket.isAlive = false;
+      socket.ping();
+    }
+  }, 30000);
+  heartbeatTimer.unref?.();
 
   function sendJson(ws, payload) {
     if (ws.readyState === WebSocket.OPEN) {
+      if (ws.bufferedAmount > config.maxWsPayloadBytes * 2) {
+        ws.close(1013, "Client is not keeping up");
+        return;
+      }
       ws.send(JSON.stringify(payload));
     }
   }
@@ -295,13 +442,82 @@ async function createAppServer() {
     }
   }
 
-  function broadcastBoardEvent(boardId, event) {
+  function broadcastBoardEvent(boardId, event, options = {}) {
     const clients = boardSockets.get(boardId);
     if (!clients || clients.size === 0) {
       return;
     }
     for (const socket of clients) {
+      if (socket === options.excludeSocket) {
+        continue;
+      }
       sendJson(socket, buildSocketEvent(socket, event));
+    }
+  }
+
+  function buildTransientBoardEvent(message, boardId, clientContext) {
+    const opId = message.opId || generateId("op");
+    switch (message.type) {
+      case "presence:cursor":
+        return {
+          type: "presence:cursor",
+          opId,
+          boardId,
+          cursor: {
+            participantId: clientContext.participantId,
+            clientId: clientContext.clientId,
+            name: clientContext.displayName,
+            color: clientContext.color,
+            x: Number(message.x || 0),
+            y: Number(message.y || 0),
+            updatedAt: nowIso(),
+          },
+        };
+      case "presence:selection":
+        return {
+          type: "presence:selection",
+          opId,
+          boardId,
+          selection: {
+            participantId: clientContext.participantId,
+            clientId: clientContext.clientId,
+            name: clientContext.displayName,
+            color: clientContext.color,
+            itemId: message.itemId || null,
+            updatedAt: nowIso(),
+          },
+        };
+      case "item:preview":
+        return {
+          type: "item:preview",
+          opId,
+          boardId,
+          clientId: clientContext.clientId,
+          itemId: sanitizeText(message.itemId, "", 100),
+          patch: { ...normalizeItemPatch(message.patch), updatedAt: nowIso() },
+        };
+      case "stroke:preview":
+        return {
+          type: "stroke:preview",
+          opId,
+          boardId,
+          clientId: clientContext.clientId,
+          stroke: {
+            points: Array.isArray(message.stroke?.points) ? message.stroke.points.slice(0, 5000).map(normalizePoint) : [],
+            color: safeColor(message.stroke?.color, "#854e09"),
+            width: finiteNumber(message.stroke?.width, 3, 1, 40),
+            authorId: clientContext.clientId,
+          },
+        };
+      case "stroke:preview:clear":
+        return {
+          type: "stroke:preview:clear",
+          opId,
+          boardId,
+          clientId: clientContext.clientId,
+        };
+      default:
+        return null;
     }
   }
 
@@ -359,11 +575,25 @@ async function createAppServer() {
     }
   });
 
-  app.use(express.json({ limit: "25mb" }));
+  app.use((req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    );
+    next();
+  });
+  app.use(express.json({ limit: "15mb" }));
   app.use("/client", express.static(path.join(config.staticDir, "client")));
   app.use("/assets", express.static(path.join(config.dataDir, "assets")));
   app.get("/final.css", (req, res) => {
     res.sendFile(path.join(config.staticDir, "final.css"));
+  });
+  app.get("/canvas-overrides.css", (req, res) => {
+    res.sendFile(path.join(config.staticDir, "canvas-overrides.css"));
   });
   app.get("/final.html", (req, res) => {
     res.sendFile(path.join(config.staticDir, "final.html"));
@@ -375,12 +605,23 @@ async function createAppServer() {
     res.sendFile(path.join(config.staticDir, "index.html"));
   });
 
+  app.post("/api/session", (req, res) => {
+    const existing = decodeSession(req.headers["x-sunroom-session-token"], config.sessionSecret);
+    const clientId = existing?.clientId || generateId("client");
+    const expiresAt = Date.now() + config.sessionTtlMs;
+    res.json({
+      clientId,
+      expiresAt,
+      token: encodeSession({ clientId, expiresAt }, config.sessionSecret),
+    });
+  });
+
   app.get("/api/boards", async (req, res, next) => {
     try {
       if (await maybeForwardRead(req, res)) {
         return;
       }
-      const clientContext = parseClientContext(req);
+      const clientContext = parseClientContext(req, config);
       res.json({
         boards: raftNode.listBoards(clientContext.clientId),
       });
@@ -397,7 +638,7 @@ async function createAppServer() {
         return;
       }
 
-      const clientContext = parseClientContext(req);
+      const clientContext = parseClientContext(req, config);
       const boardPayload = createBoardPayload(raftNode, {
         title: req.body?.title,
         defaultRole: req.body?.defaultRole,
@@ -429,7 +670,7 @@ async function createAppServer() {
         return;
       }
 
-      const clientContext = parseClientContext(req);
+      const clientContext = parseClientContext(req, config);
       const boardId = req.params.boardId;
       requireBoard(boardId);
 
@@ -513,7 +754,7 @@ async function createAppServer() {
         return;
       }
 
-      const clientContext = parseClientContext(req);
+      const clientContext = parseClientContext(req, config);
       const boardId = req.params.boardId;
       requireBoard(boardId);
       requireManage(boardId, clientContext.clientId);
@@ -540,7 +781,7 @@ async function createAppServer() {
         return;
       }
 
-      const clientContext = parseClientContext(req);
+      const clientContext = parseClientContext(req, config);
       const source = requireBoard(req.params.boardId);
       const payload = createBoardPayload(raftNode, {
         title: req.body?.title || `${source.title} Copy`,
@@ -572,7 +813,7 @@ async function createAppServer() {
         res.json(forwarded);
         return;
       }
-      const clientContext = parseClientContext(req);
+      const clientContext = parseClientContext(req, config);
       const boardId = req.params.boardId;
       requireBoard(boardId);
 
@@ -601,7 +842,7 @@ async function createAppServer() {
         res.json(forwarded);
         return;
       }
-      const clientContext = parseClientContext(req);
+      const clientContext = parseClientContext(req, config);
       const boardId = req.params.boardId;
       requireBoard(boardId);
       requireManage(boardId, clientContext.clientId);
@@ -633,7 +874,7 @@ async function createAppServer() {
       if (await maybeForwardRead(req, res)) {
         return;
       }
-      const clientContext = parseClientContext(req);
+      const clientContext = parseClientContext(req, config);
       requireBoard(req.params.boardId);
       res.json({
         boardId: req.params.boardId,
@@ -651,7 +892,7 @@ async function createAppServer() {
         res.json(forwarded);
         return;
       }
-      const clientContext = parseClientContext(req);
+      const clientContext = parseClientContext(req, config);
       const boardId = req.params.boardId;
       requireBoard(boardId);
       requireEdit(boardId, clientContext.clientId);
@@ -676,7 +917,7 @@ async function createAppServer() {
         res.json(forwarded);
         return;
       }
-      const clientContext = parseClientContext(req);
+      const clientContext = parseClientContext(req, config);
       const boardId = req.params.boardId;
       requireBoard(boardId);
       requireEdit(boardId, clientContext.clientId);
@@ -701,25 +942,25 @@ async function createAppServer() {
         res.status(201).json(forwarded);
         return;
       }
-      const clientContext = parseClientContext(req);
+      const clientContext = parseClientContext(req, config);
       const boardId = req.params.boardId;
       requireBoard(boardId);
       requireEdit(boardId, clientContext.clientId);
 
-      const upload = parseDataUrl(req.body?.dataUrl);
+      const upload = parseDataUrl(req.body?.dataUrl, config.maxUploadBytes);
       const assetId = generateId("asset");
-      const extension = extensionFromMime(upload.contentType, req.body?.name);
+      const extension = upload.extension;
       const urlPath = `/assets/${boardId}/${assetId}${extension}`;
       const item = {
         id: generateId("item"),
         type: "image",
-        x: Number(req.body?.x || 160),
-        y: Number(req.body?.y || 120),
-        width: Number(req.body?.width || 260),
-        height: Number(req.body?.height || 180),
+        x: finiteNumber(req.body?.x, 160),
+        y: finiteNumber(req.body?.y, 120),
+        width: finiteNumber(req.body?.width, 260, 20, 5000),
+        height: finiteNumber(req.body?.height, 180, 20, 5000),
         url: urlPath,
         assetId,
-        name: sanitizeIdentityValue(req.body?.name, "Upload"),
+        name: sanitizeText(req.body?.name, "Upload", 160),
         contentType: upload.contentType,
         createdAt: nowIso(),
         updatedAt: nowIso(),
@@ -758,7 +999,7 @@ async function createAppServer() {
         throw createHttpError("roomCode is required", 400);
       }
 
-      const clientContext = parseClientContext(req);
+      const clientContext = parseClientContext(req, config);
       let board = raftNode.getBoardByRoomCode(roomCode, clientContext.clientId);
       if (!board && !raftNode.isLeader() && raftNode.getLeaderUrl()) {
         const forwarded = await raftNode.forwardToLeader("/api/rooms/join", req.body, "POST", getForwardHeaders(req));
@@ -780,7 +1021,7 @@ async function createAppServer() {
       if (await maybeForwardRead(req, res)) {
         return;
       }
-      const clientContext = parseClientContext(req);
+      const clientContext = parseClientContext(req, config);
       const board = raftNode.getBoard(req.params.boardId, clientContext.clientId);
       if (!board) {
         throw createHttpError("Board not found", 404);
@@ -811,7 +1052,7 @@ async function createAppServer() {
         res.status(201).json(forwarded);
         return;
       }
-      const clientContext = parseClientContext(req);
+      const clientContext = parseClientContext(req, config);
       const name = sanitizeIdentityValue(req.body?.name, "");
       if (!name) {
         throw createHttpError("Template name is required", 400);
@@ -824,11 +1065,15 @@ async function createAppServer() {
         type: "template.save",
         payload: {
           templateId: generateId("tmpl"),
-          name,
-          category: sanitizeIdentityValue(req.body?.category, "custom"),
+          name: sanitizeText(name, "Untitled Template", 160),
+          category: sanitizeText(req.body?.category, "custom", 80),
           createdAt: nowIso(),
-          items: Array.isArray(req.body?.items) ? req.body.items : [],
-          strokes: Array.isArray(req.body?.strokes) ? req.body.strokes : [],
+          items: Array.isArray(req.body?.items)
+            ? req.body.items.slice(0, 2000).map((item) => normalizeItem(item, clientContext.clientId))
+            : [],
+          strokes: Array.isArray(req.body?.strokes)
+            ? req.body.strokes.slice(0, 2000).map((stroke) => normalizeStroke(stroke, clientContext.clientId))
+            : [],
         },
       });
 
@@ -841,6 +1086,17 @@ async function createAppServer() {
 
   app.get("/api/health", (req, res) => {
     res.json(raftNode.getHealth());
+  });
+
+  app.use("/internal", (req, res, next) => {
+    const supplied = String(req.headers["x-sunroom-internal-token"] || "");
+    const expected = Buffer.from(config.internalToken);
+    const received = Buffer.from(supplied);
+    if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    next();
   });
 
   app.get("/internal/ping", (req, res) => {
@@ -874,6 +1130,15 @@ async function createAppServer() {
     }
   });
 
+  app.post("/internal/sync-log", async (req, res, next) => {
+    try {
+      const result = await raftNode.handleSyncLog(req.body || {});
+      res.json(result);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.use((error, req, res, next) => {
     const statusCode = error.statusCode || 500;
     res.status(statusCode).json({
@@ -885,17 +1150,35 @@ async function createAppServer() {
   webSocketServer.on("connection", async (ws, request) => {
     const url = new URL(request.url, config.publicOrigin);
     const boardId = url.searchParams.get("boardId");
-    const clientId = url.searchParams.get("clientId") || generateId("client");
+    const session = decodeSession(url.searchParams.get("token"), config.sessionSecret);
+    const requestOrigin = request.headers.origin;
+    const expectedHost = request.headers.host;
+    let originAllowed = true;
+    try {
+      originAllowed = !requestOrigin || new URL(requestOrigin).host === expectedHost;
+    } catch (error) {
+      originAllowed = false;
+    }
+    if (!session || !originAllowed) {
+      ws.close(1008, "Invalid session or origin");
+      return;
+    }
+    const clientId = session.clientId;
     const displayName = sanitizeIdentityValue(url.searchParams.get("name"), "Guest");
+    const sessionId = sanitizeText(url.searchParams.get("sessionId"), generateId("tab"), 80);
     const clientContext = {
       boardId,
       clientId,
       displayName,
-      participantId: `${config.nodeId}:${clientId}`,
+      participantId: `${config.nodeId}:${clientId}:${sessionId}`,
       color: colorFromSeed(clientId),
     };
 
     sockets.add(ws);
+    ws.isAlive = true;
+    ws.on("pong", () => {
+      ws.isAlive = true;
+    });
     ws.clientContext = clientContext;
 
     if (!boardId) {
@@ -915,6 +1198,7 @@ async function createAppServer() {
           {
             "x-sunroom-client-id": clientId,
             "x-sunroom-display-name": displayName,
+            "x-sunroom-session-token": url.searchParams.get("token"),
           }
         );
         board = forwarded.board;
@@ -969,6 +1253,15 @@ async function createAppServer() {
     ws.on("message", async (rawMessage) => {
       try {
         const message = JSON.parse(String(rawMessage));
+        const transientEvent = buildTransientBoardEvent(message, boardId, clientContext);
+        if (transientEvent) {
+          if (["item:preview", "stroke:preview", "stroke:preview:clear"].includes(message.type)) {
+            requireEdit(boardId, clientId);
+          }
+          broadcastBoardEvent(boardId, transientEvent, { excludeSocket: ws });
+          return;
+        }
+
         const command = normalizeCommandPayload(message, boardId, clientContext);
         if (!command) {
           sendJson(ws, { type: "error", message: `Unsupported event: ${message.type}` });
@@ -1012,20 +1305,48 @@ async function createAppServer() {
   });
 
   async function listen() {
-    await new Promise((resolve, reject) => {
-      server.on("error", (err) => {
-        if (err.code === "EADDRINUSE") {
-          console.warn(`[sunroom] Port ${config.port} is in use, retrying on ${config.port + 1}...`);
-          config.port += 1;
-          config.publicOrigin = config.publicOrigin.replace(/:\d+$/, `:${config.port}`);
-          server.listen(config.port, config.host);
-        } else {
-          reject(err);
-        }
+    const handleListening = () => {
+      server.off("error", handleError);
+      resolveListen();
+    };
+
+    let resolveListen;
+    let rejectListen;
+
+    const handleError = (err) => {
+      if (err.code === "EADDRINUSE" && config.allowPortRetry) {
+        console.warn(`[sunroom] Port ${config.port} is in use, retrying on ${config.port + 1}...`);
+        config.port += 1;
+        config.publicOrigin = config.publicOrigin.replace(/:\d+$/, `:${config.port}`);
+        config.nodeUrl = config.nodeUrl.replace(/:\d+$/, `:${config.port}`);
+        server.listen(config.port, config.host);
+        return;
+      }
+
+      if (err.code === "EADDRINUSE") {
+        err.message =
+          `Port ${config.port} is already in use. ` +
+          "Stop the existing process or start with a different PORT/DATA_DIR/NODE_ID. " +
+          "For multi-node local dev, use docker compose or npm run dev:cluster.";
+      }
+
+      server.off("listening", handleListening);
+      rejectListen(err);
+    };
+
+    try {
+      await new Promise((resolve, reject) => {
+        resolveListen = resolve;
+        rejectListen = reject;
+        server.on("error", handleError);
+        server.on("listening", handleListening);
+        server.listen(config.port, config.host);
       });
-      server.on("listening", resolve);
-      server.listen(config.port, config.host);
-    });
+    } catch (error) {
+      await raftNode.close();
+      throw error;
+    }
+
     return {
       app,
       server,
@@ -1033,7 +1354,8 @@ async function createAppServer() {
       raftNode,
       config,
       close: async () => {
-        raftNode.close();
+        clearInterval(heartbeatTimer);
+        await raftNode.close();
         await new Promise((resolve, reject) => {
           webSocketServer.close((wsError) => {
             if (wsError) {

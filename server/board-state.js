@@ -108,6 +108,55 @@ function cloneBoardForClient(board, clientId = null) {
   };
 }
 
+function compactLegacyHistoryEntry(entry) {
+  if (!entry || typeof entry !== "object") return null;
+  if (entry.change) return entry;
+  if (!entry.before || !entry.after) return null;
+  const base = { id: entry.id, label: entry.label, actorName: entry.actorName, at: entry.at };
+  const boardFields = ["title", "archived", "deletedAt", "defaultRole", "roleAssignments"]
+    .filter((field) => JSON.stringify(entry.before[field]) !== JSON.stringify(entry.after[field]));
+  if (boardFields.length > 0) {
+    return {
+      ...base,
+      change: {
+        kind: "board-fields",
+        fields: boardFields,
+        before: pickFields(entry.before, boardFields),
+        after: pickFields(entry.after, boardFields),
+      },
+    };
+  }
+  const beforeItems = new Map((entry.before.items || []).map((item) => [item.id, item]));
+  const afterItems = new Map((entry.after.items || []).map((item) => [item.id, item]));
+  const addedItem = [...afterItems.values()].find((item) => !beforeItems.has(item.id));
+  if (addedItem) return { ...base, change: { kind: "item-create", itemId: addedItem.id, before: null, after: deepClone(addedItem) } };
+  const deletedItem = [...beforeItems.values()].find((item) => !afterItems.has(item.id));
+  if (deletedItem) return { ...base, change: { kind: "item-delete", itemId: deletedItem.id, before: deepClone(deletedItem), after: null } };
+  for (const [itemId, beforeItem] of beforeItems) {
+    const afterItem = afterItems.get(itemId);
+    if (afterItem && JSON.stringify(beforeItem) !== JSON.stringify(afterItem)) {
+      const fields = [...new Set([...Object.keys(beforeItem), ...Object.keys(afterItem)])]
+        .filter((field) => field !== "updatedAt" && JSON.stringify(beforeItem[field]) !== JSON.stringify(afterItem[field]));
+      return {
+        ...base,
+        change: {
+          kind: "item-update",
+          itemId,
+          fields,
+          before: pickFields(beforeItem, fields),
+          after: pickFields(afterItem, fields),
+        },
+      };
+    }
+  }
+  const beforeStrokes = new Map((entry.before.strokes || []).map((stroke) => [stroke.id, stroke]));
+  const addedStroke = (entry.after.strokes || []).find((stroke) => !beforeStrokes.has(stroke.id));
+  if (addedStroke) {
+    return { ...base, change: { kind: "stroke-create", strokeId: addedStroke.id, before: null, after: deepClone(addedStroke) } };
+  }
+  return null;
+}
+
 function normalizeLoadedState(snapshot) {
   const state = createEmptyState();
   if (!snapshot || typeof snapshot !== "object") {
@@ -144,8 +193,8 @@ function normalizeLoadedState(snapshot) {
       strokes: Array.isArray(board.strokes) ? board.strokes : [],
       history: board.history && typeof board.history === "object"
         ? {
-            past: Array.isArray(board.history.past) ? board.history.past : [],
-            future: Array.isArray(board.history.future) ? board.history.future : [],
+            past: Array.isArray(board.history.past) ? board.history.past.map(compactLegacyHistoryEntry).filter(Boolean) : [],
+            future: Array.isArray(board.history.future) ? board.history.future.map(compactLegacyHistoryEntry).filter(Boolean) : [],
           }
         : { past: [], future: [] },
       participants: [],
@@ -213,6 +262,100 @@ function applyBoardSnapshot(board, snapshot) {
   synchronizeParticipantRoles(board);
 }
 
+function pickFields(source, fields) {
+  return Object.fromEntries(fields.map((field) => [field, deepClone(source?.[field])]));
+}
+
+function captureHistoryBefore(board, command) {
+  switch (command.type) {
+    case "board.rename":
+      return { kind: "board-fields", before: pickFields(board, ["title"]), fields: ["title"] };
+    case "board.archive":
+      return { kind: "board-fields", before: pickFields(board, ["archived", "deletedAt"]), fields: ["archived", "deletedAt"] };
+    case "board.delete":
+      return { kind: "board-fields", before: pickFields(board, ["deletedAt"]), fields: ["deletedAt"] };
+    case "board.permissions.setDefaultRole":
+      return { kind: "board-fields", before: pickFields(board, ["defaultRole"]), fields: ["defaultRole"] };
+    case "board.permissions.setRole":
+      return { kind: "board-fields", before: pickFields(board, ["roleAssignments"]), fields: ["roleAssignments"] };
+    case "stroke.add":
+      return { kind: "stroke-create", strokeId: command.payload.stroke?.id, before: null };
+    case "item.create":
+    case "asset.add":
+      return { kind: "item-create", itemId: command.payload.item?.id, before: null };
+    case "item.update": {
+      const item = board.items.find((entry) => entry.id === command.payload.itemId);
+      const fields = Object.keys(command.payload.patch || {}).filter((field) => field !== "updatedAt");
+      return { kind: "item-update", itemId: command.payload.itemId, fields, before: pickFields(item, fields) };
+    }
+    case "item.delete":
+      return {
+        kind: "item-delete",
+        itemId: command.payload.itemId,
+        before: deepClone(board.items.find((entry) => entry.id === command.payload.itemId) || null),
+      };
+    default:
+      return null;
+  }
+}
+
+function finishHistoryChange(board, record) {
+  if (!record) return null;
+  switch (record.kind) {
+    case "board-fields":
+      return { ...record, after: pickFields(board, record.fields) };
+    case "stroke-create":
+      return { ...record, after: deepClone(board.strokes.find((entry) => entry.id === record.strokeId) || null) };
+    case "item-create":
+      return { ...record, after: deepClone(board.items.find((entry) => entry.id === record.itemId) || null) };
+    case "item-update": {
+      const item = board.items.find((entry) => entry.id === record.itemId);
+      return { ...record, after: pickFields(item, record.fields) };
+    }
+    case "item-delete":
+      return { ...record, after: null };
+    default:
+      return null;
+  }
+}
+
+function applyHistoryChange(board, entry, direction) {
+  if (!entry.change) {
+    applyBoardSnapshot(board, entry[direction]);
+    return;
+  }
+  const change = entry.change;
+  const value = deepClone(change[direction]);
+  switch (change.kind) {
+    case "board-fields":
+      Object.assign(board, value || {});
+      synchronizeParticipantRoles(board);
+      break;
+    case "stroke-create":
+      board.strokes = direction === "before"
+        ? board.strokes.filter((entry) => entry.id !== change.strokeId)
+        : [...board.strokes.filter((entry) => entry.id !== change.strokeId), value];
+      break;
+    case "item-create":
+      board.items = direction === "before"
+        ? board.items.filter((entry) => entry.id !== change.itemId)
+        : [...board.items.filter((entry) => entry.id !== change.itemId), value];
+      break;
+    case "item-delete":
+      board.items = direction === "before"
+        ? [...board.items.filter((entry) => entry.id !== change.itemId), value]
+        : board.items.filter((entry) => entry.id !== change.itemId);
+      break;
+    case "item-update": {
+      const item = board.items.find((entry) => entry.id === change.itemId);
+      if (item) Object.assign(item, value || {}, { updatedAt: nowIso() });
+      break;
+    }
+    default:
+      throw new Error(`Unsupported history change: ${change.kind}`);
+  }
+}
+
 function shouldRecordHistory(type) {
   return [
     "board.rename",
@@ -255,12 +398,12 @@ function historyLabel(command) {
   }
 }
 
-function appendHistory(board, command, beforeSnapshot) {
+function appendHistory(board, command, beforeRecord) {
   if (!shouldRecordHistory(command.type)) {
     return;
   }
-  const afterSnapshot = createBoardSnapshot(board);
-  if (JSON.stringify(beforeSnapshot) === JSON.stringify(afterSnapshot)) {
+  const change = finishHistoryChange(board, beforeRecord);
+  if (!change || JSON.stringify(change.before) === JSON.stringify(change.after)) {
     return;
   }
   board.history.past.push({
@@ -268,8 +411,7 @@ function appendHistory(board, command, beforeSnapshot) {
     label: historyLabel(command),
     actorName: command.actorName || "Collaborator",
     at: nowIso(),
-    before: beforeSnapshot,
-    after: afterSnapshot,
+    change,
   });
   board.history.future = [];
   if (board.history.past.length > MAX_HISTORY_ENTRIES) {
@@ -361,7 +503,7 @@ function applyCommand(state, command) {
 
     case "board.rename": {
       const board = ensureBoard(state, payload.boardId);
-      const before = createBoardSnapshot(board);
+      const before = captureHistoryBefore(board, command);
       board.title = payload.title || board.title;
       touchBoard(board);
       appendHistory(board, command, before);
@@ -371,7 +513,7 @@ function applyCommand(state, command) {
 
     case "board.archive": {
       const board = ensureBoard(state, payload.boardId, { includeDeleted: true });
-      const before = createBoardSnapshot(board);
+      const before = captureHistoryBefore(board, command);
       board.archived = Boolean(payload.archived);
       if (!payload.archived) {
         board.deletedAt = null;
@@ -384,7 +526,7 @@ function applyCommand(state, command) {
 
     case "board.delete": {
       const board = ensureBoard(state, payload.boardId, { includeDeleted: true });
-      const before = createBoardSnapshot(board);
+      const before = captureHistoryBefore(board, command);
       board.deletedAt = nowIso();
       touchBoard(board);
       appendHistory(board, command, before);
@@ -422,7 +564,7 @@ function applyCommand(state, command) {
 
     case "board.permissions.setDefaultRole": {
       const board = ensureBoard(state, payload.boardId);
-      const before = createBoardSnapshot(board);
+      const before = captureHistoryBefore(board, command);
       board.defaultRole = payload.role === "viewer" ? "viewer" : "editor";
       synchronizeParticipantRoles(board);
       touchBoard(board);
@@ -433,7 +575,7 @@ function applyCommand(state, command) {
 
     case "board.permissions.setRole": {
       const board = ensureBoard(state, payload.boardId);
-      const before = createBoardSnapshot(board);
+      const before = captureHistoryBefore(board, command);
       board.roleAssignments = board.roleAssignments || {};
       if (!payload.clientId) {
         throw new Error("clientId is required for role updates");
@@ -458,7 +600,7 @@ function applyCommand(state, command) {
         return buildDuplicateAck(command, payload);
       }
       board.history.future.push(entry);
-      applyBoardSnapshot(board, entry.before);
+      applyHistoryChange(board, entry, "before");
       touchBoard(board);
       markProcessed(state, command.opId);
       return buildBoardEvent("board:updated", board, command);
@@ -472,7 +614,7 @@ function applyCommand(state, command) {
         return buildDuplicateAck(command, payload);
       }
       board.history.past.push(entry);
-      applyBoardSnapshot(board, entry.after);
+      applyHistoryChange(board, entry, "after");
       touchBoard(board);
       markProcessed(state, command.opId);
       return buildBoardEvent("board:updated", board, command);
@@ -480,7 +622,7 @@ function applyCommand(state, command) {
 
     case "stroke.add": {
       const board = ensureBoard(state, payload.boardId);
-      const before = createBoardSnapshot(board);
+      const before = captureHistoryBefore(board, command);
       const nextStroke = deepClone(payload.stroke);
       board.strokes.push(nextStroke);
       touchBoard(board);
@@ -493,7 +635,7 @@ function applyCommand(state, command) {
 
     case "item.create": {
       const board = ensureBoard(state, payload.boardId);
-      const before = createBoardSnapshot(board);
+      const before = captureHistoryBefore(board, command);
       const item = deepClone(payload.item);
       board.items.push(item);
       touchBoard(board);
@@ -506,7 +648,7 @@ function applyCommand(state, command) {
 
     case "asset.add": {
       const board = ensureBoard(state, payload.boardId);
-      const before = createBoardSnapshot(board);
+      const before = captureHistoryBefore(board, command);
       const item = deepClone(payload.item);
       board.items.push(item);
       touchBoard(board);
@@ -524,7 +666,7 @@ function applyCommand(state, command) {
       if (!item) {
         throw new Error(`Item ${payload.itemId} was not found`);
       }
-      const before = createBoardSnapshot(board);
+      const before = captureHistoryBefore(board, command);
       Object.assign(item, deepClone(payload.patch || {}));
       item.updatedAt = nowIso();
       touchBoard(board);
@@ -537,7 +679,7 @@ function applyCommand(state, command) {
 
     case "item.delete": {
       const board = ensureBoard(state, payload.boardId);
-      const before = createBoardSnapshot(board);
+      const before = captureHistoryBefore(board, command);
       board.items = board.items.filter((entry) => entry.id !== payload.itemId);
       touchBoard(board);
       appendHistory(board, command, before);

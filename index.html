@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@200..700,0..1" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23e19b53'/%3E%3Cpath d='M18 34c0-10 7-16 16-16 8 0 13 4 15 10h-9c-1-2-3-3-6-3-5 0-8 4-8 9 0 6 3 10 9 10 3 0 6-1 8-3l5 6c-4 3-8 5-14 5-10 0-16-7-16-18Z' fill='%23fff7ef'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/final.css">
+  <link rel="stylesheet" href="/canvas-overrides.css">
 </head>
 <body>
   <div class="app-shell">
@@ -53,27 +54,62 @@
           </div>
         </div>
 
-        <div class="canvas-status-pills">
-          <span class="role-pill status-pill" id="connectionPill">Connecting</span>
-          <span class="role-pill status-pill status-pill-muted" id="queuePill" hidden>Offline edits queued: 0</span>
-          <span class="role-pill" id="permissionBadge">Editor</span>
+        <div class="canvas-topbar-meta">
+          <div class="canvas-status-pills">
+            <span class="role-pill status-pill" id="connectionPill" hidden>Connecting</span>
+            <span class="role-pill status-pill status-pill-muted" id="queuePill" hidden>Offline edits queued: 0</span>
+            <span class="role-pill" id="permissionBadge">Editor</span>
+          </div>
+
+          <div class="cluster-status-shell" id="clusterStatusShell">
+            <button
+              class="cluster-summary-button"
+              id="clusterSummaryButton"
+              type="button"
+              aria-controls="serverInfoPanel"
+              aria-expanded="false"
+            >
+              <span id="clusterSummaryText">Checking server status...</span>
+            </button>
+
+            <div class="server-info-panel cluster-detail-popover" id="serverInfoPanel" hidden>
+              <p class="cluster-detail-copy" id="clusterNodesSummaryText">Waiting for active server details...</p>
+              <div class="server-status-row">
+                <span class="status-dot" id="statusDot"></span>
+                <span class="status-pill-inline" id="statusText">Connecting...</span>
+              </div>
+              <div class="server-status-row" id="queueStatusRow" hidden>
+                <span class="material-symbols-outlined">cloud_off</span>
+                <span id="queueStatusText">Offline edits queued: 0</span>
+              </div>
+              <div class="server-leader-row" id="leaderRow" hidden>
+                <span class="material-symbols-outlined leader-icon">dns</span>
+                <span id="leaderText"></span>
+              </div>
+              <div class="server-nodes-row" id="nodesRow" hidden>
+                <span class="nodes-label">Servers</span>
+                <span id="nodesText"></span>
+              </div>
+              <div id="serverStatusPanel"></div>
+            </div>
+          </div>
         </div>
 
+        <button class="button button-primary" id="openShareButton" type="button">Share</button>
         <button class="button button-ghost canvas-primary-action" id="saveTemplateButton" type="button">Save Template</button>
-        <button class="icon-button" id="historyButton" type="button" aria-label="Open history">
-          <span class="material-symbols-outlined">history</span>
-        </button>
         <button class="icon-button" id="undoButton" type="button" aria-label="Undo">
           <span class="material-symbols-outlined">undo</span>
         </button>
         <button class="icon-button" id="redoButton" type="button" aria-label="Redo">
           <span class="material-symbols-outlined">redo</span>
         </button>
-        <button class="button button-primary" id="openShareButton" type="button">Share</button>
-        <button class="icon-button" id="canvasSettingsButton" type="button" aria-label="Canvas settings">
+        <button class="icon-button" id="historyButton" type="button" aria-label="Open history" hidden>
+          <span class="material-symbols-outlined">history</span>
+        </button>
+        <button class="icon-button" id="canvasSettingsButton" type="button" aria-label="Canvas settings" hidden>
           <span class="material-symbols-outlined">settings</span>
         </button>
-        <button class="icon-button" id="canvasHelpButton" type="button" aria-label="Open help and shortcuts">
+        <button class="icon-button" id="canvasHelpButton" type="button" aria-label="Open help and shortcuts" hidden>
           <span class="material-symbols-outlined">help</span>
         </button>
         <button
@@ -99,55 +135,37 @@
     </header>
 
     <aside class="toolbar glass-pill" id="toolbar">
-      <button class="tool-button" data-tool="select" data-label="Select" type="button">
+      <button class="tool-button" data-tool="select" data-label="Select" type="button" aria-label="Select tool">
         <span class="material-symbols-outlined">near_me</span>
         <span>Select</span>
       </button>
-      <button class="tool-button is-active" data-tool="draw" data-label="Draw" type="button">
+      <button class="tool-button is-active" data-tool="draw" data-label="Draw" type="button" id="drawToolButton" aria-label="Draw tool">
         <span class="material-symbols-outlined">draw</span>
         <span>Draw</span>
       </button>
-      <button class="tool-button" data-tool="note" data-label="Note" type="button">
+      <div class="tool-divider" aria-hidden="true"></div>
+      <button class="tool-button" data-tool="note" data-label="Note" type="button" id="noteToolButton" aria-label="Note tool">
         <span class="material-symbols-outlined">description</span>
         <span>Note</span>
       </button>
-      <div class="shape-submenu" id="shapeSubmenu" hidden>
-        <p class="shape-submenu-title">Pick a shape</p>
-        <button class="tool-button shape-submenu-btn is-active" data-tool="shape" data-shape="rectangle" data-label="Rectangle" type="button">
-          <span class="material-symbols-outlined">rectangle</span>
-          <span>Rectangle</span>
-        </button>
-        <button class="tool-button shape-submenu-btn" data-tool="shape" data-shape="circle" data-label="Circle" type="button">
-          <span class="material-symbols-outlined">circle</span>
-          <span>Circle</span>
-        </button>
-        <button class="tool-button shape-submenu-btn" data-tool="shape" data-shape="arrow" data-label="Arrow" type="button">
-          <span class="material-symbols-outlined">arrow_right_alt</span>
-          <span>Arrow</span>
-        </button>
-        <button class="tool-button shape-submenu-btn" data-tool="shape" data-shape="line" data-label="Line" type="button">
-          <span class="material-symbols-outlined">horizontal_rule</span>
-          <span>Line</span>
-        </button>
-      </div>
-      <button class="tool-button" data-tool="shape" data-label="Shape" type="button" id="shapeToolButton">
-        <span class="material-symbols-outlined" id="shapeToolIcon">rectangle</span>
+      <button class="tool-button" data-tool="shape" data-label="Shape" type="button" id="shapeToolButton" aria-expanded="false" aria-label="Shape tool">
+        <span class="material-symbols-outlined" id="shapeToolIcon">shapes</span>
         <span>Shape</span>
-        <span class="tool-meta" id="shapeToolMeta">Rectangle</span>
       </button>
-      <button class="tool-button" data-tool="image" data-label="Image" type="button">
+      <button class="tool-button" data-tool="image" data-label="Image" type="button" id="imageToolButton" aria-expanded="false" aria-label="Image tool">
         <span class="material-symbols-outlined">image</span>
         <span>Image</span>
       </button>
-      <button class="tool-button" data-tool="text" data-label="Text" type="button">
+      <button class="tool-button" data-tool="text" data-label="Text" type="button" id="textToolButton" aria-label="Text tool">
         <span class="material-symbols-outlined">title</span>
         <span>Text</span>
       </button>
-      <button class="tool-button" data-tool="hand" data-label="Hand" type="button" id="handToolButton">
+      <div class="tool-divider" aria-hidden="true"></div>
+      <button class="tool-button" data-tool="hand" data-label="Hand" type="button" id="handToolButton" aria-label="Pan tool">
         <span class="material-symbols-outlined">pan_tool</span>
         <span>Hand</span>
       </button>
-      <button class="tool-button" id="backToDashboardButton" type="button">
+      <button class="tool-button" id="backToDashboardButton" type="button" aria-label="Back to dashboard">
         <span class="material-symbols-outlined">arrow_back</span>
         <span>Back</span>
       </button>
@@ -188,29 +206,6 @@
               <p>Draw, add notes, and keep edits synced across the cluster.</p>
             </div>
           </div>
-        </section>
-
-        <section class="stats-row" id="dashboardStats" aria-label="Workspace stats">
-          <article class="stat-card surface-card">
-            <span class="stat-label">Boards</span>
-            <strong class="stat-value" id="statTotalBoards">0</strong>
-            <p class="stat-note">All saved workspaces</p>
-          </article>
-          <article class="stat-card surface-card">
-            <span class="stat-label">Favorites</span>
-            <strong class="stat-value" id="statFavoriteBoards">0</strong>
-            <p class="stat-note">Pinned for quick return</p>
-          </article>
-          <article class="stat-card surface-card">
-            <span class="stat-label">Archived</span>
-            <strong class="stat-value" id="statArchivedBoards">0</strong>
-            <p class="stat-note">Out of the active flow</p>
-          </article>
-          <article class="stat-card surface-card stat-card-connection">
-            <span class="stat-label">Cluster</span>
-            <strong class="stat-value" id="statConnection">Checking...</strong>
-            <p class="stat-note">Live sync confidence</p>
-          </article>
         </section>
 
         <div class="dashboard-grid" id="dashboardGrid">
@@ -325,30 +320,99 @@
       </section>
 
       <section class="canvas-panel" id="canvasPanel" hidden>
-        <canvas class="canvas-grid" id="canvasGrid" aria-hidden="true"></canvas>
+        <div class="tool-context-bar glass-pill" id="toolContextBar" hidden>
+          <div class="tool-context-panel draw-dock" id="drawDock" hidden>
+            <div class="tool-dock-swatches">
+              <button class="tool-dock-swatch is-active" type="button" data-draw-color="#854e09" style="--swatch:#854e09" aria-label="Use brown"></button>
+              <button class="tool-dock-swatch" type="button" data-draw-color="#d16a5b" style="--swatch:#d16a5b" aria-label="Use coral"></button>
+              <button class="tool-dock-swatch" type="button" data-draw-color="#2a7b73" style="--swatch:#2a7b73" aria-label="Use teal"></button>
+              <button class="tool-dock-swatch" type="button" data-draw-color="#5560d7" style="--swatch:#5560d7" aria-label="Use blue"></button>
+              <button class="tool-dock-swatch" type="button" data-draw-color="#cf8d2e" style="--swatch:#cf8d2e" aria-label="Use amber"></button>
+              <button class="tool-dock-swatch" type="button" data-draw-color="#171717" style="--swatch:#171717" aria-label="Use black"></button>
+            </div>
+            <label class="range-field range-field-compact draw-dock-range">
+              <input id="drawWidthRangeInput" type="range" min="1" max="24" step="1" value="3" aria-label="Draw width">
+              <output id="drawWidthValue">3 px</output>
+            </label>
+          </div>
 
-        <div class="server-info-panel" id="serverInfoPanel">
-          <div class="server-status-row">
-            <span class="status-dot" id="statusDot"></span>
-            <span class="status-pill-inline" id="statusText">Connecting...</span>
+          <div class="tool-context-panel note-dock" id="noteDock" hidden>
+            <div class="tool-dock-swatches">
+              <button class="tool-dock-swatch is-active" type="button" data-note-color="#f7e8d4" style="--swatch:#f7e8d4" aria-label="Use warm cream"></button>
+              <button class="tool-dock-swatch" type="button" data-note-color="#f6f0a7" style="--swatch:#f6f0a7" aria-label="Use yellow"></button>
+              <button class="tool-dock-swatch" type="button" data-note-color="#ffd4cf" style="--swatch:#ffd4cf" aria-label="Use blush"></button>
+              <button class="tool-dock-swatch" type="button" data-note-color="#d8f0ff" style="--swatch:#d8f0ff" aria-label="Use blue"></button>
+              <button class="tool-dock-swatch" type="button" data-note-color="#dce7c6" style="--swatch:#dce7c6" aria-label="Use moss"></button>
+              <button class="tool-dock-swatch" type="button" data-note-color="#f3dcff" style="--swatch:#f3dcff" aria-label="Use lavender"></button>
+            </div>
           </div>
-          <div class="server-status-row" id="queueStatusRow" hidden>
-            <span class="material-symbols-outlined">cloud_off</span>
-            <span id="queueStatusText">Offline edits queued: 0</span>
+
+          <div class="tool-context-panel text-dock" id="textDock" hidden>
+            <div class="tool-dock-swatches">
+              <button class="tool-dock-swatch is-active" type="button" data-text-color="#322e2a" style="--swatch:#322e2a" aria-label="Use charcoal"></button>
+              <button class="tool-dock-swatch" type="button" data-text-color="#854e09" style="--swatch:#854e09" aria-label="Use brown"></button>
+              <button class="tool-dock-swatch" type="button" data-text-color="#2a7b73" style="--swatch:#2a7b73" aria-label="Use teal"></button>
+              <button class="tool-dock-swatch" type="button" data-text-color="#5560d7" style="--swatch:#5560d7" aria-label="Use blue"></button>
+              <button class="tool-dock-swatch" type="button" data-text-color="#cf8d2e" style="--swatch:#cf8d2e" aria-label="Use amber"></button>
+              <button class="tool-dock-swatch" type="button" data-text-color="#171717" style="--swatch:#171717" aria-label="Use black"></button>
+            </div>
+            <label class="range-field range-field-compact text-dock-range">
+              <input id="textSizeRangeInput" type="range" min="14" max="48" step="1" value="18" aria-label="Text size">
+              <output id="textSizeValue">18 px</output>
+            </label>
           </div>
-          <div class="server-leader-row" id="leaderRow" hidden>
-            <span class="material-symbols-outlined leader-icon">dns</span>
-            <span id="leaderText"></span>
+
+          <div class="tool-context-panel shape-submenu" id="shapeSubmenu" hidden>
+            <div class="tool-dock-grid shape-dock-grid">
+              <button class="tool-button shape-submenu-btn is-active" data-tool="shape" data-shape="rectangle" data-label="Rectangle" type="button" aria-label="Rectangle">
+                <span class="material-symbols-outlined">rectangle</span>
+              </button>
+              <button class="tool-button shape-submenu-btn" data-tool="shape" data-shape="circle" data-label="Circle" type="button" aria-label="Circle">
+                <span class="material-symbols-outlined">circle</span>
+              </button>
+              <button class="tool-button shape-submenu-btn" data-tool="shape" data-shape="arrow" data-label="Arrow" type="button" aria-label="Arrow">
+                <span class="material-symbols-outlined">arrow_right_alt</span>
+              </button>
+              <button class="tool-button shape-submenu-btn" data-tool="shape" data-shape="line" data-label="Line" type="button" aria-label="Line">
+                <span class="material-symbols-outlined">horizontal_rule</span>
+              </button>
+            </div>
           </div>
-          <div class="server-nodes-row" id="nodesRow" hidden>
-            <span class="nodes-label">Replicas:</span>
-            <span id="nodesText"></span>
+
+          <div class="tool-context-panel image-dock" id="imageDock" hidden>
+            <div class="tool-dock-actions tool-dock-actions-grid">
+              <button class="button button-primary" id="browseImageButton" type="button">Browse</button>
+              <button class="button button-ghost" id="pasteImageButton" type="button">Paste</button>
+              <button class="button button-ghost" id="dropImageHintButton" type="button">Drop</button>
+            </div>
+            <div class="tool-dock-status" id="imageDockStatus">Choose an image, then click on the board to place it.</div>
           </div>
+        </div>
+
+        <canvas class="canvas-grid" id="canvasGrid" aria-hidden="true"></canvas>
+        <div class="image-drop-overlay glass-pill" id="imageDropOverlay" hidden>
+          <span class="material-symbols-outlined">image</span>
+          <span>Drop image to place it</span>
         </div>
 
         <div class="canvas-viewport" id="canvasViewport">
           <div class="canvas-stage" id="canvasStage">
             <svg class="drawing-layer" id="drawingLayer"></svg>
+          </div>
+          <div class="canvas-loading-overlay" id="canvasLoadingOverlay" hidden>
+            <div class="loading-spinner"></div>
+            <p class="loading-text">Loading board...</p>
+          </div>
+          <div class="canvas-empty-state" id="canvasEmptyState" hidden>
+            <div class="empty-state-content">
+              <span class="material-symbols-outlined empty-state-icon">draw</span>
+              <h3 class="empty-state-title">Start creating</h3>
+              <p class="empty-state-description">Use the toolbar on the left to add notes, text, shapes, or start drawing.</p>
+              <div class="empty-state-actions">
+                <button class="button button-primary" id="emptyStateDraw" type="button">Start Drawing</button>
+                <button class="button button-ghost" id="emptyStateNote" type="button">Add a Note</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -357,7 +421,7 @@
             <div>
               <p class="eyebrow">Inspector</p>
               <h2 id="inspectorTitle">Nothing selected</h2>
-              <p id="inspectorSubtitle">Select an item or use the draw tool to tune the next mark.</p>
+              <p id="inspectorSubtitle">Select an item to edit it.</p>
             </div>
             <div class="inspector-header-actions">
               <button class="icon-button" id="inspectorShortcutButton" type="button" aria-label="Open shortcuts">
@@ -371,17 +435,22 @@
 
           <div class="inspector-content" id="inspectorContent"></div>
 
-          <div class="inspector-actions">
+          <div class="inspector-actions" id="inspectorActions">
             <button class="button button-ghost" id="inspectorDuplicateButton" type="button">Duplicate</button>
             <button class="button button-ghost board-action-danger" id="inspectorDeleteButton" type="button">Delete</button>
           </div>
         </aside>
 
+        <button class="inspector-reveal glass-pill" id="inspectorRevealButton" type="button" hidden aria-controls="inspectorPanel" aria-expanded="false">
+          <span class="material-symbols-outlined">right_panel_open</span>
+          <span id="inspectorRevealLabel">Open inspector</span>
+        </button>
+
         <div class="zoom-controls glass-pill">
           <button class="icon-button" id="zoomOutButton" type="button" aria-label="Zoom out">
             <span class="material-symbols-outlined">remove</span>
           </button>
-          <span id="zoomValue">100%</span>
+          <span id="zoomValue" aria-label="Zoom level">100%</span>
           <button class="icon-button" id="zoomInButton" type="button" aria-label="Zoom in">
             <span class="material-symbols-outlined">add</span>
           </button>
@@ -406,7 +475,7 @@
         </div>
 
         <div class="share-link surface-subtle">
-          <label for="shareLinkInput">General access</label>
+          <div class="share-section-label">General access</div>
           <div class="share-role-row">
             <span>Anyone with the link joins as</span>
             <select class="role-select" id="shareRoleSelect">
@@ -495,29 +564,44 @@
           </button>
         </div>
 
-        <div class="help-grid">
-          <div class="surface-subtle">
-            <h3>Core shortcuts</h3>
-            <div class="help-shortcuts">
-              <div><kbd>Delete</kbd><span>Delete the selected item</span></div>
-              <div><kbd>Esc</kbd><span>Clear the current selection</span></div>
-              <div><kbd>Ctrl</kbd> + <kbd>D</kbd><span>Duplicate the selected item</span></div>
-              <div><kbd>+</kbd><span>Zoom in</span></div>
-              <div><kbd>-</kbd><span>Zoom out</span></div>
-              <div><kbd>0</kbd><span>Reset zoom</span></div>
-              <div><kbd>Space</kbd><span>Hold to pan the canvas</span></div>
+          <div class="help-grid">
+            <div class="surface-subtle">
+              <h3>Core shortcuts</h3>
+              <div class="help-shortcuts">
+                <div><kbd>Delete</kbd><span>Delete the selected item</span></div>
+                <div><kbd>Esc</kbd><span>Clear the current selection</span></div>
+                <div><kbd>Ctrl</kbd> + <kbd>D</kbd><span>Duplicate the selected item</span></div>
+                <div><kbd>Ctrl</kbd> + <kbd>Z</kbd><span>Undo</span></div>
+                <div><kbd>Ctrl</kbd> + <kbd>Y</kbd><span>Redo</span></div>
+                <div><kbd>+</kbd><span>Zoom in</span></div>
+                <div><kbd>-</kbd><span>Zoom out</span></div>
+                <div><kbd>0</kbd><span>Reset zoom</span></div>
+                <div><kbd>Space</kbd><span>Hold to pan the canvas</span></div>
+              </div>
+            </div>
+
+            <div class="surface-subtle">
+              <h3>Tool shortcuts</h3>
+              <div class="help-shortcuts">
+                <div><kbd>V</kbd><span>Select tool</span></div>
+                <div><kbd>P</kbd><span>Draw tool</span></div>
+                <div><kbd>N</kbd><span>Note tool</span></div>
+                <div><kbd>T</kbd><span>Text tool</span></div>
+                <div><kbd>S</kbd><span>Shape tool</span></div>
+                <div><kbd>H</kbd><span>Hand (pan) tool</span></div>
+                <div><kbd>I</kbd><span>Image tool</span></div>
+              </div>
+            </div>
+
+            <div class="surface-subtle">
+              <h3>Fast start</h3>
+              <ol class="help-steps">
+                <li>Create a board or join with a room code.</li>
+                <li>Use the toolbar to draw, add notes, shapes, text, or images.</li>
+                <li>Open Share to copy the link or change the default collaborator role.</li>
+              </ol>
             </div>
           </div>
-
-          <div class="surface-subtle">
-            <h3>Fast start</h3>
-            <ol class="help-steps">
-              <li>Create a board or join with a room code.</li>
-              <li>Use the toolbar to draw, add notes, shapes, text, or images.</li>
-              <li>Open Share to copy the link or change the default collaborator role.</li>
-            </ol>
-          </div>
-        </div>
 
         <div class="share-footer">
           <button class="button button-primary" id="doneHelpButton" type="button">Back to board</button>
@@ -527,6 +611,19 @@
 
     <div class="toast" id="toast" hidden aria-live="polite"></div>
     <input id="imageUploadInput" type="file" accept="image/*" hidden>
+
+    <div class="modal-overlay" id="modalOverlay" hidden>
+      <div class="modal-dialog" id="modalDialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-header">
+          <h3 id="modalTitle"></h3>
+          <button class="icon-button" id="modalCloseButton" type="button" aria-label="Close dialog">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+        <div class="modal-footer" id="modalFooter"></div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="/client/app.js"></script>

@@ -19,3 +19,7 @@ services:
         value: Sunroom Render
       - key: DATA_DIR
         value: /var/data/node-1
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: INTERNAL_TOKEN
+        generateValue: true

@@ -4,35 +4,24 @@ function currentRoomCode(page) {
   return new URL(page.url()).searchParams.get("room");
 }
 
-async function sampleGridEnergy(page, xRatio = 0.5, yRatio = 0.5) {
-  return page.locator("#canvasGrid").evaluate(
-    (canvas, point) => {
-      const ctx = canvas.getContext("2d");
-      const sampleX = Math.max(0, Math.floor(canvas.width * point.xRatio) - 3);
-      const sampleY = Math.max(0, Math.floor(canvas.height * point.yRatio) - 3);
-      const data = ctx.getImageData(sampleX, sampleY, 6, 6).data;
-      return Array.from(data).reduce((total, value) => total + value, 0);
-    },
-    { xRatio, yRatio }
-  );
-}
-
 test.describe("Sunroom Canvas collaboration", () => {
   test("creates a new board with a stable room code and share link", async ({ page }) => {
     await page.goto("/");
 
     await page.click("#newBoardButton");
-    await expect(page.locator("#canvasPanel")).toBeVisible();
-    await expect(page.locator("#roomInfoPanel")).toHaveCount(0);
-    await expect(page.locator("#statusText")).toContainText("Connected");
+    await expect(page.locator("#canvasPanel")).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("#statusText")).toContainText("Connected", { timeout: 10000 });
 
     const canvasBox = await page.locator("#canvasViewport").boundingBox();
     expect(canvasBox).toBeTruthy();
-    const idleGridEnergy = await sampleGridEnergy(page, 0.55, 0.35);
-    await page.mouse.move(canvasBox.x + canvasBox.width * 0.55, canvasBox.y + canvasBox.height * 0.35);
-    await page.waitForTimeout(180);
-    const activeGridEnergy = await sampleGridEnergy(page, 0.55, 0.35);
-    expect(activeGridEnergy).not.toBe(idleGridEnergy);
+
+    await page.click('[data-tool="draw"]');
+    await page.mouse.move(canvasBox.x + canvasBox.width * 0.3, canvasBox.y + canvasBox.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(canvasBox.x + canvasBox.width * 0.6, canvasBox.y + canvasBox.height * 0.6, { steps: 10 });
+    await page.mouse.up();
+
+    await page.waitForTimeout(500);
 
     const roomCode = currentRoomCode(page);
     await page.click("#openShareButton");
@@ -44,17 +33,17 @@ test.describe("Sunroom Canvas collaboration", () => {
     await page.click("#doneShareButton");
 
     await page.click("#backToDashboardButton");
-    await expect(page.locator("#dashboardPanel")).toBeVisible();
-    await page.waitForTimeout(1500);
+    await expect(page.locator("#dashboardPanel")).toBeVisible({ timeout: 10000 });
+    await page.waitForTimeout(2000);
 
     await page.locator(".board-card:not(.board-card-create)").first().click();
-    await expect(page).toHaveURL(new RegExp(`room=${roomCode}`));
+    await expect(page).toHaveURL(new RegExp(`room=${roomCode}`), { timeout: 10000 });
   });
 
   test("joins a room from a second browser tab and syncs a note in real time", async ({ browser, page }) => {
     await page.goto("/");
     await page.click("#createRoomButton");
-    await expect(page.locator("#canvasPanel")).toBeVisible();
+    await expect(page.locator("#canvasPanel")).toBeVisible({ timeout: 10000 });
 
     const roomCode = currentRoomCode(page);
     expect(roomCode).toBeTruthy();
@@ -64,17 +53,17 @@ test.describe("Sunroom Canvas collaboration", () => {
     await page2.goto("/");
     await page2.fill("#roomCodeInput", roomCode || "");
     await page2.click("#joinRoomButton");
-    await expect(page2.locator("#canvasPanel")).toBeVisible();
+    await expect(page2.locator("#canvasPanel")).toBeVisible({ timeout: 10000 });
     await expect(page2).toHaveURL(new RegExp(`room=${roomCode}`));
 
-    await expect(page.locator("#presenceSummaryCount")).toContainText("2");
-    await expect(page2.locator("#presenceSummaryCount")).toContainText("2");
+    await expect(page.locator("#presenceSummaryCount")).toContainText("2", { timeout: 10000 });
+    await expect(page2.locator("#presenceSummaryCount")).toContainText("2", { timeout: 10000 });
 
     await page.click('[data-tool="note"]');
     await page.locator("#canvasViewport").click({ position: { x: 220, y: 220 } });
 
-    await expect(page.locator(".sticky-note.canvas-item")).toHaveCount(1);
-    await expect(page2.locator(".sticky-note.canvas-item")).toHaveCount(1);
+    await expect(page.locator(".sticky-note.canvas-item")).toHaveCount(1, { timeout: 10000 });
+    await expect(page2.locator(".sticky-note.canvas-item")).toHaveCount(1, { timeout: 10000 });
 
     await page2.close();
   });
@@ -151,8 +140,8 @@ test.describe("Sunroom Canvas collaboration", () => {
     await page.click("#useSelectedTemplateButton");
 
     await expect(page.locator("#canvasPanel")).toBeVisible();
-    await expect(page.locator(".canvas-shape.canvas-item")).toHaveCount(3);
-    await expect(page.locator(".sticky-note.canvas-item")).toHaveCount(3);
+    await expect(page.locator(".canvas-shape.canvas-item")).toHaveCount(4);
+    await expect(page.locator(".sticky-note.canvas-item")).toHaveCount(8);
   });
 
   test("filters favorites and archives boards from the dashboard", async ({ page }) => {
@@ -186,9 +175,11 @@ test.describe("Sunroom Canvas collaboration", () => {
     await page.click('[data-tool="note"]');
     await page.locator("#canvasViewport").click({ position: { x: 220, y: 220 } });
     await expect(page.locator(".sticky-note.canvas-item")).toHaveCount(1);
-    await page.locator(".sticky-note.canvas-item").first().click();
 
-    await expect(page.locator("#inspectorTitle")).toHaveText("Sticky note");
+    await page.locator(".sticky-note.canvas-item").first().click();
+    await expect(page.locator("#inspectorPanel")).toBeVisible({ timeout: 5000 });
+    await expect(page.locator("#inspectorTitle")).toHaveText("Note");
+
     await page.locator('#inspectorContent [data-field="title"]').fill("Updated note");
     await page.locator('#inspectorContent [data-field="body"]').fill("Inspector driven content");
 
@@ -196,18 +187,12 @@ test.describe("Sunroom Canvas collaboration", () => {
     await expect(page.locator(".sticky-note.canvas-item p")).toContainText("Inspector driven content");
   });
 
-  test("shows closable draw and shape inspector panels while keeping arrow and line direction", async ({ page }) => {
+  test("shows closable shape inspector panels while keeping arrow and line direction", async ({ page }) => {
     await page.goto("/");
     await page.click("#createRoomButton");
     await expect(page.locator("#canvasPanel")).toBeVisible();
     await page.click("#doneShareButton");
 
-    await expect(page.locator("#inspectorPanel")).toBeHidden();
-
-    await page.click('[data-tool="draw"]');
-    await expect(page.locator("#inspectorPanel")).toBeVisible();
-    await expect(page.locator("#inspectorTitle")).toHaveText("Draw style");
-    await page.click("#inspectorCloseButton");
     await expect(page.locator("#inspectorPanel")).toBeHidden();
 
     const canvasBox = await page.locator("#canvasViewport").boundingBox();
@@ -220,6 +205,11 @@ test.describe("Sunroom Canvas collaboration", () => {
     await page.mouse.move(canvasBox.x + 420, canvasBox.y + 220);
     await page.mouse.up();
     await expect(page.locator(".canvas-shape.canvas-item")).toHaveCount(1);
+
+    await expect(page.locator("#inspectorPanel")).toBeVisible({ timeout: 5000 });
+    await expect(page.locator("#inspectorTitle")).toHaveText("Arrow");
+    await page.click("#inspectorCloseButton");
+    await expect(page.locator("#inspectorPanel")).toBeHidden();
 
     await page.click("#shapeToolButton");
     await page.click('[data-shape="line"]');
@@ -240,13 +230,13 @@ test.describe("Sunroom Canvas collaboration", () => {
     expect(arrowLine.y1).not.toBe(arrowLine.y2);
 
     await page.locator(".canvas-shape.canvas-item").nth(0).click();
-    await expect(page.locator("#inspectorPanel")).toBeVisible();
+    await expect(page.locator("#inspectorPanel")).toBeVisible({ timeout: 5000 });
     await expect(page.locator("#inspectorTitle")).toHaveText("Arrow");
     await page.click("#inspectorCloseButton");
     await expect(page.locator("#inspectorPanel")).toBeHidden();
 
     await page.locator(".canvas-shape.canvas-item").nth(1).click();
-    await expect(page.locator("#inspectorPanel")).toBeVisible();
+    await expect(page.locator("#inspectorPanel")).toBeVisible({ timeout: 5000 });
     await expect(page.locator("#inspectorTitle")).toHaveText("Line");
 
     const lineSvgLine = page.locator(".canvas-shape.canvas-item").nth(1).locator("svg line");

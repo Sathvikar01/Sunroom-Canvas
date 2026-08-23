@@ -1,19 +1,43 @@
 let clientIdentity = {
   clientId: null,
   displayName: "Guest",
+  sessionToken: null,
 };
 
 export function setClientIdentity(identity) {
   clientIdentity = {
     clientId: identity?.clientId || null,
     displayName: identity?.displayName || "Guest",
+    sessionToken: identity?.sessionToken || null,
   };
+}
+
+export async function ensureClientSession(identity = {}) {
+  const response = await fetch("/api/session", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...(identity.sessionToken ? { "x-sunroom-session-token": identity.sessionToken } : {}),
+    },
+    body: "{}",
+  });
+  const session = await response.json();
+  if (!response.ok) {
+    throw new Error(session.error || "Unable to create a secure session");
+  }
+  setClientIdentity({
+    clientId: session.clientId,
+    displayName: identity.displayName,
+    sessionToken: session.token,
+  });
+  return session;
 }
 
 function buildHeaders(extraHeaders = {}) {
   return {
     ...(clientIdentity.clientId ? { "x-sunroom-client-id": clientIdentity.clientId } : {}),
     ...(clientIdentity.displayName ? { "x-sunroom-display-name": clientIdentity.displayName } : {}),
+    ...(clientIdentity.sessionToken ? { "x-sunroom-session-token": clientIdentity.sessionToken } : {}),
     ...extraHeaders,
   };
 }
@@ -135,11 +159,13 @@ export function fetchHealth() {
   return requestJson("/api/health");
 }
 
-export function buildWsUrl(boardId, clientId, name) {
+export function buildWsUrl(boardId, clientId, name, sessionId) {
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const url = new URL(`${protocol}//${window.location.host}/ws`);
   url.searchParams.set("boardId", boardId);
   url.searchParams.set("clientId", clientId);
   url.searchParams.set("name", name);
+  url.searchParams.set("token", clientIdentity.sessionToken || "");
+  url.searchParams.set("sessionId", sessionId || "tab");
   return url.toString();
 }

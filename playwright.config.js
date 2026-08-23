@@ -1,4 +1,6 @@
 const { defineConfig } = require("@playwright/test");
+const os = require("node:os");
+const path = require("node:path");
 
 module.exports = defineConfig({
   testDir: "./tests",
@@ -18,7 +20,7 @@ module.exports = defineConfig({
       NODE_ID: "node-1",
       NODE_NAME: "Replica 1",
       PEER_URLS: "",
-      DATA_DIR: ".tmp-tests/e2e-node-1",
+      DATA_DIR: path.join(os.tmpdir(), `sunroom-e2e-${process.pid}`),
     },
     url: "http://127.0.0.1:9321/api/health",
     reuseExistingServer: false,

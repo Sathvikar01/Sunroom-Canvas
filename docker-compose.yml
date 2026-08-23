@@ -1,0 +1,127 @@
+services:
+  gateway:
+    build:
+      context: ./gateway
+    container_name: sunroom-gateway
+    environment:
+      PORT: 8080
+      HOST: 0.0.0.0
+      REPLICAS: http://replica1:8080,http://replica2:8080,http://replica3:8080
+      INTERNAL_TOKEN: ${SUNROOM_SECRET:-sunroom-local-cluster-secret}
+    volumes:
+      - ./gateway/src:/app/src
+    ports:
+      - "8080:8080"
+    depends_on:
+      replica1:
+        condition: service_healthy
+      replica2:
+        condition: service_healthy
+      replica3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - raft-net
+
+  replica1:
+    build:
+      context: .
+    container_name: sunroom-replica1
+    environment:
+      NODE_ID: replica1
+      NODE_NAME: Replica 1
+      PORT: 8080
+      HOST: 0.0.0.0
+      PUBLIC_ORIGIN: http://127.0.0.1:${FRONTEND_PORT:-3000}
+      NODE_URL: http://replica1:8080
+      PEER_URLS: http://replica2:8080,http://replica3:8080
+      DATA_DIR: /var/data/replica1
+      HEARTBEAT_INTERVAL_MS: 150
+      ELECTION_TIMEOUT_MIN_MS: 500
+      ELECTION_TIMEOUT_MAX_MS: 800
+      SESSION_SECRET: ${SUNROOM_SECRET:-sunroom-local-cluster-secret}
+      INTERNAL_TOKEN: ${SUNROOM_SECRET:-sunroom-local-cluster-secret}
+    volumes:
+      - replica1-data:/var/data/replica1
+    ports:
+      - "9081:8080"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+    networks:
+      - raft-net
+
+  replica2:
+    build:
+      context: .
+    container_name: sunroom-replica2
+    environment:
+      NODE_ID: replica2
+      NODE_NAME: Replica 2
+      PORT: 8080
+      HOST: 0.0.0.0
+      PUBLIC_ORIGIN: http://127.0.0.1:${FRONTEND_PORT:-3000}
+      NODE_URL: http://replica2:8080
+      PEER_URLS: http://replica1:8080,http://replica3:8080
+      DATA_DIR: /var/data/replica2
+      HEARTBEAT_INTERVAL_MS: 150
+      ELECTION_TIMEOUT_MIN_MS: 500
+      ELECTION_TIMEOUT_MAX_MS: 800
+      SESSION_SECRET: ${SUNROOM_SECRET:-sunroom-local-cluster-secret}
+      INTERNAL_TOKEN: ${SUNROOM_SECRET:-sunroom-local-cluster-secret}
+    volumes:
+      - replica2-data:/var/data/replica2
+    ports:
+      - "9082:8080"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+    networks:
+      - raft-net
+
+  replica3:
+    build:
+      context: .
+    container_name: sunroom-replica3
+    environment:
+      NODE_ID: replica3
+      NODE_NAME: Replica 3
+      PORT: 8080
+      HOST: 0.0.0.0
+      PUBLIC_ORIGIN: http://127.0.0.1:${FRONTEND_PORT:-3000}
+      NODE_URL: http://replica3:8080
+      PEER_URLS: http://replica1:8080,http://replica2:8080
+      DATA_DIR: /var/data/replica3
+      HEARTBEAT_INTERVAL_MS: 150
+      ELECTION_TIMEOUT_MIN_MS: 500
+      ELECTION_TIMEOUT_MAX_MS: 800
+      SESSION_SECRET: ${SUNROOM_SECRET:-sunroom-local-cluster-secret}
+      INTERNAL_TOKEN: ${SUNROOM_SECRET:-sunroom-local-cluster-secret}
+    volumes:
+      - replica3-data:/var/data/replica3
+    ports:
+      - "9083:8080"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+    networks:
+      - raft-net
+
+volumes:
+  replica1-data:
+  replica2-data:
+  replica3-data:
+
+networks:
+  raft-net:
+    driver: bridge

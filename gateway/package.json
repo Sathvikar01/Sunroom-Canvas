@@ -1,0 +1,17 @@
+{
+  "name": "sunroom-gateway",
+  "version": "1.0.0",
+  "description": "WebSocket Gateway for Sunroom Canvas - routes clients to RAFT leader",
+  "main": "src/gateway.js",
+  "scripts": {
+    "start": "node src/gateway.js",
+    "dev": "nodemon src/gateway.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  }
+}

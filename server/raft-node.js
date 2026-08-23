@@ -28,12 +28,15 @@ class RaftNode extends EventEmitter {
     this.votedFor = null;
     this.leaderId = null;
     this.leaderUrl = null;
+    this.leaderPublicUrl = null;
 
     this.log = [];
     this.state = createEmptyState();
     this.commitIndex = 0;
     this.lastApplied = 0;
     this.pendingResults = new Map();
+    this.operationsSinceSnapshot = 0;
+    this.dirtyBoardIds = new Set();
 
     this.nextIndex = {};
     this.matchIndex = {};
@@ -53,6 +56,8 @@ class RaftNode extends EventEmitter {
       term: 0,
       leaderId: null,
       leaderUrl: null,
+      publicUrl: null,
+      leaderPublicUrl: null,
       lastSeenAt: null,
     }));
 
@@ -72,9 +77,10 @@ class RaftNode extends EventEmitter {
     this.state = snapshot ? normalizeLoadedState(snapshot) : createEmptyState();
 
     if (snapshot) {
-      this.lastApplied = this.commitIndex;
-    } else {
-      for (let index = 1; index <= this.commitIndex; index += 1) {
+      this.lastApplied = Math.min(Number(snapshot.snapshotCommitIndex ?? this.commitIndex), this.commitIndex);
+    }
+    if (this.lastApplied < this.commitIndex) {
+      for (let index = this.lastApplied + 1; index <= this.commitIndex; index += 1) {
         const entry = this.log[index - 1];
         const event = applyCommand(this.state, entry.command);
         this.pendingResults.set(index, event);
@@ -94,11 +100,15 @@ class RaftNode extends EventEmitter {
     }
   }
 
-  close() {
+  async close() {
     this.closed = true;
     clearTimeout(this.electionTimer);
     clearInterval(this.heartbeatTimer);
     clearInterval(this.peerProbeTimer);
+    if (this.storage.lockHandle) {
+      await this.persistSnapshot(this.dirtyBoardIds.size > 0 ? this.dirtyBoardIds : null);
+    }
+    await this.storage.close();
   }
 
   isLeader() {
@@ -149,7 +159,11 @@ class RaftNode extends EventEmitter {
 
   listBoards(clientId = null) {
     return Object.values(this.state.boards)
-      .filter((board) => !board.deletedAt)
+      .filter((board) => {
+        if (board.deletedAt) return false;
+        if (!board.ownerClientId) return true;
+        return board.ownerClientId === clientId || Boolean(board.roleAssignments?.[clientId]) || Boolean(board.recentVisits?.[clientId]);
+      })
       .map((board) => summarizeBoard(board, clientId))
       .sort((left, right) => {
         const favoriteDelta = Number(Boolean(right.favorited)) - Number(Boolean(left.favorited));
@@ -211,12 +225,23 @@ class RaftNode extends EventEmitter {
 
   getLeaderUrl() {
     if (this.isLeader()) {
-      return this.config.publicOrigin;
+      return this.config.nodeUrl;
     }
     if (this.leaderUrl) {
       return this.leaderUrl;
     }
     return this.peers.find((peer) => peer.role === "leader" && peer.connected)?.url || null;
+  }
+
+  getLeaderPublicUrl() {
+    if (this.isLeader()) {
+      return this.config.publicOrigin;
+    }
+    if (this.leaderPublicUrl) {
+      return this.leaderPublicUrl;
+    }
+    const leaderPeer = this.peers.find((peer) => peer.url === this.getLeaderUrl());
+    return leaderPeer?.publicUrl || leaderPeer?.url || null;
   }
 
   getLeaderName() {
@@ -233,6 +258,7 @@ class RaftNode extends EventEmitter {
         id: this.config.nodeId,
         name: this.config.nodeName,
         url: this.config.publicOrigin,
+        internalUrl: this.config.nodeUrl,
         role: this.role,
         term: this.currentTerm,
       },
@@ -243,13 +269,15 @@ class RaftNode extends EventEmitter {
               ? this.config.nodeId
               : this.peers.find((peer) => peer.url === this.getLeaderUrl())?.nodeId || this.leaderId,
             name: this.getLeaderName(),
-            url: this.getLeaderUrl(),
+            url: this.getLeaderPublicUrl(),
+            internalUrl: this.getLeaderUrl(),
           }
         : null,
       peers: this.peers.map((peer) => ({
         id: peer.nodeId,
         name: peer.nodeName,
-        url: peer.url,
+        url: peer.publicUrl || peer.url,
+        internalUrl: peer.url,
         connected: peer.connected,
         role: peer.role,
         term: peer.term,
@@ -264,10 +292,12 @@ class RaftNode extends EventEmitter {
     return {
       nodeId: this.config.nodeId,
       nodeName: this.config.nodeName,
+      publicUrl: this.config.publicOrigin,
       role: this.role,
       term: this.currentTerm,
       leaderId: this.leaderId,
       leaderUrl: this.getLeaderUrl(),
+      leaderPublicUrl: this.getLeaderPublicUrl(),
       connected: this.isLeader() || Boolean(this.getLeaderUrl()),
       timestamp: nowIso(),
     };
@@ -285,8 +315,10 @@ class RaftNode extends EventEmitter {
     await this.storage.saveLog(this.log);
   }
 
-  async persistSnapshot() {
-    await this.storage.saveSnapshot(this.state);
+  async persistSnapshot(changedBoardIds = null) {
+    await this.storage.saveSnapshot(this.state, changedBoardIds, this.commitIndex);
+    this.operationsSinceSnapshot = 0;
+    this.dirtyBoardIds.clear();
   }
 
   emitClusterStatus() {
@@ -337,13 +369,16 @@ class RaftNode extends EventEmitter {
     if (connected && data) {
       peer.nodeId = data.nodeId || data.id || peer.nodeId;
       peer.nodeName = data.nodeName || data.name || peer.nodeName;
+      peer.publicUrl = data.publicUrl || data.url || peer.publicUrl;
       peer.role = data.role || peer.role;
       peer.term = Number(data.term || peer.term || 0);
       peer.leaderId = data.leaderId || data.leader?.id || peer.leaderId;
-      peer.leaderUrl = data.leaderUrl || data.leader?.url || peer.leaderUrl;
+      peer.leaderUrl = data.leaderUrl || data.leader?.internalUrl || data.leader?.url || peer.leaderUrl;
+      peer.leaderPublicUrl = data.leaderPublicUrl || data.leader?.url || peer.leaderPublicUrl;
       peer.lastSeenAt = nowIso();
       if (!this.isLeader() && data.leaderUrl) {
         this.leaderUrl = data.leaderUrl;
+        this.leaderPublicUrl = data.leaderPublicUrl || data.leader?.url || this.leaderPublicUrl;
         this.leaderId = data.leaderId || this.leaderId;
       }
     }
@@ -366,6 +401,7 @@ class RaftNode extends EventEmitter {
           method,
           headers: {
             ...(method === "GET" ? {} : { "content-type": "application/json" }),
+            ...(url.includes("/internal/") ? { "x-sunroom-internal-token": this.config.internalToken } : {}),
             ...headers,
           },
           body: body === null || method === "GET" ? undefined : JSON.stringify(body),
@@ -403,6 +439,7 @@ class RaftNode extends EventEmitter {
     this.votedFor = this.config.nodeId;
     this.leaderId = null;
     this.leaderUrl = null;
+    this.leaderPublicUrl = null;
     await this.persistMeta();
     this.emitClusterStatus();
 
@@ -422,7 +459,7 @@ class RaftNode extends EventEmitter {
           const response = await this.postJson(`${peer.url}/internal/raft/request-vote`, request, 1500);
           this.updatePeerTelemetry(peer.url, response, true);
           if (response.term > this.currentTerm) {
-            await this.stepDown(response.term, response.leaderId, response.leaderUrl);
+            await this.stepDown(response.term, response.leaderId, response.leaderUrl, response.leaderPublicUrl);
             return;
           }
           if (this.role === "candidate" && this.currentTerm === currentTerm && response.voteGranted) {
@@ -446,7 +483,8 @@ class RaftNode extends EventEmitter {
   async becomeLeader() {
     this.role = "leader";
     this.leaderId = this.config.nodeId;
-    this.leaderUrl = this.config.publicOrigin;
+    this.leaderUrl = this.config.nodeUrl;
+    this.leaderPublicUrl = this.config.publicOrigin;
     for (const peer of this.peers) {
       this.nextIndex[peer.url] = this.lastLogIndex() + 1;
       this.matchIndex[peer.url] = 0;
@@ -457,13 +495,14 @@ class RaftNode extends EventEmitter {
     await this.replicateToAll();
   }
 
-  async stepDown(nextTerm, leaderId, leaderUrl) {
+  async stepDown(nextTerm, leaderId, leaderUrl, leaderPublicUrl) {
     const previousRole = this.role;
     this.role = "follower";
     this.currentTerm = Math.max(this.currentTerm, nextTerm);
     this.votedFor = null;
     this.leaderId = leaderId || null;
     this.leaderUrl = leaderUrl || this.leaderUrl || null;
+    this.leaderPublicUrl = leaderPublicUrl || this.leaderPublicUrl || null;
     clearInterval(this.heartbeatTimer);
     await this.persistMeta();
     this.resetElectionTimer();
@@ -479,13 +518,15 @@ class RaftNode extends EventEmitter {
         voteGranted: false,
         nodeId: this.config.nodeId,
         nodeName: this.config.nodeName,
+        publicUrl: this.config.publicOrigin,
         leaderId: this.leaderId,
         leaderUrl: this.getLeaderUrl(),
+        leaderPublicUrl: this.getLeaderPublicUrl(),
       };
     }
 
     if (payload.term > this.currentTerm) {
-      await this.stepDown(payload.term, null, null);
+      await this.stepDown(payload.term, null, null, null);
     }
 
     const upToDate =
@@ -505,8 +546,10 @@ class RaftNode extends EventEmitter {
       voteGranted,
       nodeId: this.config.nodeId,
       nodeName: this.config.nodeName,
+      publicUrl: this.config.publicOrigin,
       leaderId: this.leaderId,
       leaderUrl: this.getLeaderUrl(),
+      leaderPublicUrl: this.getLeaderPublicUrl(),
     };
   }
 
@@ -522,11 +565,12 @@ class RaftNode extends EventEmitter {
     }
 
     if (payload.term > this.currentTerm || this.role !== "follower") {
-      await this.stepDown(payload.term, payload.leaderId, payload.leaderUrl);
+      await this.stepDown(payload.term, payload.leaderId, payload.leaderUrl, payload.leaderPublicUrl);
     }
 
     this.leaderId = payload.leaderId;
     this.leaderUrl = payload.leaderUrl;
+    this.leaderPublicUrl = payload.leaderPublicUrl || this.leaderPublicUrl;
     this.resetElectionTimer();
 
     if (payload.prevLogIndex > this.log.length) {
@@ -586,6 +630,7 @@ class RaftNode extends EventEmitter {
 
   async applyCommittedEntries() {
     const emittedEvents = [];
+    const changedBoardIds = new Set();
     while (this.lastApplied < this.commitIndex) {
       const entry = this.log[this.lastApplied];
       const event = applyCommand(this.state, entry.command);
@@ -593,13 +638,18 @@ class RaftNode extends EventEmitter {
       this.pendingResults.set(entry.index, event);
       await this.persistAssetIfNeeded(event);
       emittedEvents.push({ entryIndex: entry.index, event });
+      if (event.boardId) {
+        changedBoardIds.add(event.boardId);
+        this.dirtyBoardIds.add(event.boardId);
+      }
+      this.operationsSinceSnapshot += 1;
       if (!event.duplicate && event.type !== "noop") {
         this.emit("commit", { entryIndex: entry.index, event });
       }
     }
 
-    if (emittedEvents.length > 0) {
-      await this.persistSnapshot();
+    if (emittedEvents.length > 0 && this.operationsSinceSnapshot >= this.config.snapshotEveryOperations) {
+      await this.persistSnapshot(this.dirtyBoardIds);
     }
 
     return emittedEvents;
@@ -647,7 +697,8 @@ class RaftNode extends EventEmitter {
         {
           term: this.currentTerm,
           leaderId: this.config.nodeId,
-          leaderUrl: this.config.publicOrigin,
+          leaderUrl: this.config.nodeUrl,
+          leaderPublicUrl: this.config.publicOrigin,
           prevLogIndex,
           prevLogTerm,
           entries,
@@ -659,7 +710,7 @@ class RaftNode extends EventEmitter {
       this.updatePeerTelemetry(peer.url, response, true);
 
       if (response.term > this.currentTerm) {
-        await this.stepDown(response.term, response.leaderId, response.leaderUrl);
+        await this.stepDown(response.term, response.leaderId, response.leaderUrl, response.leaderPublicUrl);
         return false;
       }
 
@@ -697,7 +748,7 @@ class RaftNode extends EventEmitter {
     };
 
     this.log.push(entry);
-    this.matchIndex[this.config.publicOrigin] = entry.index;
+    this.matchIndex[this.config.nodeUrl] = entry.index;
     await this.persistLog();
 
     for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -735,6 +786,50 @@ class RaftNode extends EventEmitter {
       throw error;
     }
     return this.postJson(`${leaderUrl}${pathname}`, body, 3000, method, headers);
+  }
+
+  async handleSyncLog(payload) {
+    if (!this.isLeader()) {
+      return { error: "Not leader", entries: [] };
+    }
+    const startIndex = Number(payload.fromIndex || 0);
+    const entries = this.log.slice(startIndex);
+    console.log(`[${this.config.nodeId}] Sync-log: sending ${entries.length} entries from index ${startIndex}`);
+    return {
+      entries,
+      commitIndex: this.commitIndex,
+      leaderId: this.config.nodeId,
+      leaderUrl: this.config.nodeUrl,
+      leaderPublicUrl: this.config.publicOrigin,
+    };
+  }
+
+  async syncFromLeader(leaderPeerUrl) {
+    try {
+      const response = await this.postJson(`${leaderPeerUrl}/internal/sync-log`, { fromIndex: this.log.length }, 5000);
+      if (response.entries && response.entries.length > 0) {
+        let changed = false;
+        for (const entry of response.entries) {
+          if (!this.log[entry.index - 1]) {
+            this.log.push(entry);
+            changed = true;
+          }
+        }
+        if (changed) {
+          await this.persistLog();
+        }
+        if (response.commitIndex > this.commitIndex) {
+          this.commitIndex = Math.min(response.commitIndex, this.log.length);
+          await this.applyCommittedEntries();
+          await this.persistMeta();
+        }
+        console.log(`[${this.config.nodeId}] Synced ${response.entries.length} entries from leader`);
+      }
+      return response;
+    } catch (error) {
+      console.warn(`[${this.config.nodeId}] Sync from leader failed: ${error.message}`);
+      return null;
+    }
   }
 }
 

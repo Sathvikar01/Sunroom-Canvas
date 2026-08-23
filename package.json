@@ -7,9 +7,21 @@
     "start": "node server.js",
     "dev": "node server.js",
     "dev:cluster": "node scripts/start-cluster.js",
+    "docker:cluster:up": "docker compose up -d --build",
+    "docker:cluster:down": "docker compose down -v",
+    "docker:cluster:logs": "docker compose logs -f",
+    "docker:cluster:restart": "docker compose down -v && docker compose up -d --build",
     "test": "npm run test:server && npm run test:e2e",
-    "test:server": "node --test tests/server",
-    "test:e2e": "playwright test"
+    "test:server": "node --test \"tests/server/*.test.js\"",
+    "test:e2e": "playwright test",
+    "test:load:locust": "locust -f tests/load/locustfile.py --headless -u 1000 -r 10 --run-time 60s --csv=load-results",
+    "test:load:artillery": "artillery run tests/load/artillery.yml --output artillery-report.json",
+    "test:load:artillery:report": "artillery report artillery-report.json",
+    "test:chaos": "node tests/chaos/chaos-tests.js",
+    "gateway:dev": "cd gateway && npm run dev",
+    "replica1:dev": "cd replica1 && npm run dev",
+    "replica2:dev": "cd replica2 && npm run dev",
+    "replica3:dev": "cd replica3 && npm run dev"
   },
   "keywords": [
     "whiteboard",
@@ -21,8 +33,8 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "express": "^4.21.2",
-    "ws": "^8.18.0"
+    "express": "^4.22.2",
+    "ws": "^8.21.3"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.2"

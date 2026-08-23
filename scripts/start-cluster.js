@@ -16,6 +16,7 @@ const children = ports.map((port, index) => {
       NODE_NAME: `Replica ${index + 1}`,
       PORT: String(port),
       PUBLIC_ORIGIN: urls[index],
+      NODE_URL: urls[index],
       PEER_URLS: urls.filter((url, peerIndex) => peerIndex !== index).join(","),
       DATA_DIR: path.join(rootDir, "data", nodeId),
     },

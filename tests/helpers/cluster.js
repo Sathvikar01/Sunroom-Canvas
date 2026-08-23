@@ -3,6 +3,8 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 
+const testSessions = new Map();
+
 async function waitFor(check, timeoutMs = 15000, intervalMs = 250) {
   const start = Date.now();
   let lastError = null;
@@ -24,7 +26,29 @@ async function waitFor(check, timeoutMs = 15000, intervalMs = 250) {
 }
 
 async function fetchJson(url, options = {}) {
-  const response = await fetch(url, options);
+  const parsedUrl = new URL(url);
+  const headers = new Headers(options.headers || {});
+  const needsSession = parsedUrl.pathname.startsWith("/api/") && !["/api/health", "/api/session"].includes(parsedUrl.pathname);
+  if (needsSession && !headers.has("x-sunroom-session-token")) {
+    const identityKey = headers.get("x-sunroom-client-id") || "default";
+    const cacheKey = identityKey;
+    let session = testSessions.get(cacheKey);
+    if (!session) {
+      const sessionResponse = await fetch(`${parsedUrl.origin}/api/session`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      session = await sessionResponse.json();
+      if (!sessionResponse.ok) {
+        throw new Error(session.error || "Unable to create test session");
+      }
+      testSessions.set(cacheKey, session);
+    }
+    headers.set("x-sunroom-client-id", session.clientId);
+    headers.set("x-sunroom-session-token", session.token);
+  }
+  const response = await fetch(url, { ...options, headers });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(data.error || `Request failed with ${response.status}`);
