@@ -1904,6 +1904,7 @@ function syncCurrentBoardFromCanvas() {
   }
   state.currentBoard = cloneValue(canvas.board);
   rememberBoardPreview(state.currentBoard);
+  updateEmptyState();
 }
 
 function getCurrentSelectedItem() {
@@ -3064,7 +3065,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("click", (event) => {
-  if (!elements.modalOverlay.hidden && !elements.modalDialog.contains(event.target)) {
+  if (!elements.modalOverlay.hidden && event.target === elements.modalOverlay) {
     hideModal();
   }
 });

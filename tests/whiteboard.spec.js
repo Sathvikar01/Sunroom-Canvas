@@ -249,6 +249,112 @@ test.describe("Sunroom Canvas collaboration", () => {
     expect(straightLine.y1).not.toBe(straightLine.y2);
   });
 
+  test("hides the empty-state overlay after the first local canvas item", async ({ page }) => {
+    await page.goto("/");
+    await page.click("#createRoomButton");
+    await expect(page.locator("#canvasPanel")).toBeVisible();
+    await page.click("#doneShareButton");
+
+    await expect(page.locator("#canvasEmptyState")).toBeVisible();
+    await page.click('[data-tool="note"]');
+    await page.locator("#canvasViewport").click({ position: { x: 220, y: 220 } });
+
+    await expect(page.locator(".sticky-note.canvas-item")).toHaveCount(1);
+    await expect(page.locator("#canvasEmptyState")).toBeHidden();
+
+    await page.click("#shapeToolButton");
+    await page.click('[data-shape="line"]');
+    const canvasBox = await page.locator("#canvasViewport").boundingBox();
+    expect(canvasBox).toBeTruthy();
+    await page.mouse.move(canvasBox.x + 560, canvasBox.y + 420);
+    await page.mouse.down();
+    await page.mouse.move(canvasBox.x + 760, canvasBox.y + 280);
+    await page.mouse.up();
+
+    await expect(page.locator('.canvas-shape.canvas-item[data-shape-kind="line"]')).toHaveCount(1);
+  });
+
+  test("exercises dashboard and canvas controls without browser or request errors", async ({ page }) => {
+    const pageErrors = [];
+    const requestFailures = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("requestfailed", (request) => requestFailures.push(`${request.method()} ${request.url()}`));
+
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/");
+
+    await page.click("#settingsButton");
+    await expect(page.locator("#toast")).toContainText("PUBLIC_ORIGIN");
+    await page.click("#helpButton");
+    await expect(page.locator("#helpPanel")).toBeVisible();
+    await page.click("#closeHelpButton");
+    await expect(page.locator("#helpPanel")).toBeHidden();
+
+    await page.click('.topnav a[data-view="templates"]');
+    await expect(page.locator("#templateLibrarySection")).toBeVisible();
+    await page.click('[data-template-filter="agile"]');
+    await expect(page.locator('.template-card:has-text("Starter board for agile")')).toHaveCount(2);
+    await page.click('.topnav a[data-view="archives"]');
+    await expect(page.locator("#boardHeading")).toHaveText("Archived Boards");
+    await page.click('.topnav a[data-view="dashboard"]');
+    await page.click('[data-board-filter="favorites"]');
+    await expect(page.locator('[data-board-filter="favorites"]')).toHaveClass(/chip-active/);
+    await page.selectOption("#boardSortSelect", "alphabetical");
+    await page.click("#listViewButton");
+    await expect(page.locator("#boardsGrid")).toHaveClass(/list-view/);
+    await page.click("#gridViewButton");
+    await expect(page.locator("#boardsGrid")).not.toHaveClass(/list-view/);
+
+    await page.click("#createRoomButton");
+    await expect(page.locator("#canvasPanel")).toBeVisible();
+    await expect(page.locator("#sharePanel")).toBeVisible();
+    await expect(page.locator("#statusText")).toContainText("Connected", { timeout: 10000 });
+    await page.click("#copyShareCodeButton");
+    await expect(page.locator("#shareCopyFeedback")).toContainText("Room code copied");
+    await page.click("#doneShareButton");
+
+    await page.click("#clusterSummaryButton");
+    await expect(page.locator("#serverInfoPanel")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#serverInfoPanel")).toBeHidden();
+
+    await page.click('[data-tool="draw"]');
+    await expect(page.locator("#drawDock")).toBeVisible();
+    await page.click('[data-draw-color="#2a7b73"]');
+    await page.locator("#drawWidthRangeInput").fill("6");
+    await page.click('[data-tool="note"]');
+    await expect(page.locator("#noteDock")).toBeVisible();
+    await page.click('[data-note-color="#f6f0a7"]');
+    await page.click('[data-tool="text"]');
+    await expect(page.locator("#textDock")).toBeVisible();
+    await page.click('[data-text-color="#5560d7"]');
+    await page.locator("#textSizeRangeInput").fill("24");
+    await page.click("#shapeToolButton");
+    await expect(page.locator("#shapeSubmenu")).toBeVisible();
+    await page.click('[data-shape="circle"]');
+    await page.click('[data-tool="image"]');
+    await expect(page.locator("#imageDock")).toBeVisible();
+    await page.click("#dropImageHintButton");
+    await expect(page.locator("#toast")).toContainText("Drop an image anywhere");
+    await page.click('[data-tool="hand"]');
+
+    await page.click("#zoomInButton");
+    await expect(page.locator("#zoomValue")).toHaveText("110%");
+    await page.click("#zoomOutButton");
+    await expect(page.locator("#zoomValue")).toHaveText("99%");
+    await page.click("#zoomResetButton");
+    await expect(page.locator("#zoomValue")).toHaveText("100%");
+
+    await page.click("#saveTemplateButton");
+    await expect(page.locator("#modalOverlay")).toBeVisible();
+    await page.click("#modalCloseButton");
+    await page.click("#backToDashboardButton");
+    await expect(page.locator("#dashboardPanel")).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+    expect(requestFailures).toEqual([]);
+  });
+
   test("shows mobile toolbar behavior and share copy feedback", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -262,8 +368,30 @@ test.describe("Sunroom Canvas collaboration", () => {
     await expect(page.locator("#copyShareCodeButton")).toHaveText("Copied");
     await expect(page.locator("#shareCopyFeedback")).toContainText("Room code copied");
 
+    await page.click("#doneShareButton");
+    await page.click("#canvasOverflowButton");
+    await expect(page.locator("#topbarOverflowMenu")).toBeVisible();
+    await page.click("#overflowSettingsButton");
+    await expect(page.locator("#toast")).toContainText("Server connection details");
+    await page.click("#canvasOverflowButton");
+    await page.click("#overflowHelpButton");
+    await expect(page.locator("#helpPanel")).toBeVisible();
+    await page.click("#doneHelpButton");
+    await page.click("#canvasOverflowButton");
+    await page.click("#overflowSaveTemplateButton");
+    await expect(page.locator("#modalOverlay")).toBeVisible();
+    await page.click("#modalCloseButton");
+
     const toolbarBox = await page.locator("#toolbar").boundingBox();
     expect(toolbarBox).toBeTruthy();
     expect(toolbarBox.y).toBeGreaterThan(700);
+
+    await page.click("#backToDashboardButton");
+    await expect(page.locator("#dashboardPanel")).toBeVisible();
+    await page.click("#dashboardOverflowButton");
+    await expect(page.locator("#topbarOverflowMenu")).toBeVisible();
+    await page.click("#overflowHelpButton");
+    await expect(page.locator("#helpPanel")).toBeVisible();
+    await page.click("#doneHelpButton");
   });
 });

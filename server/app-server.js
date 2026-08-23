@@ -226,11 +226,12 @@ function normalizeItemPatch(patch, { creating = false } = {}) {
     result.shapeKind = ["rectangle", "circle", "arrow", "line"].includes(source.shapeKind) ? source.shapeKind : "rectangle";
   }
   if (source.shapeVector && typeof source.shapeVector === "object") {
+    const vector = source.shapeVector;
     result.shapeVector = {
-      x1: finiteNumber(source.shapeVector.x1),
-      y1: finiteNumber(source.shapeVector.y1),
-      x2: finiteNumber(source.shapeVector.x2),
-      y2: finiteNumber(source.shapeVector.y2),
+      startX: finiteNumber(vector.startX ?? vector.x1, 0, 0, 1),
+      startY: finiteNumber(vector.startY ?? vector.y1, 0, 0, 1),
+      endX: finiteNumber(vector.endX ?? vector.x2, 1, 0, 1),
+      endY: finiteNumber(vector.endY ?? vector.y2, 1, 0, 1),
     };
   }
   return result;

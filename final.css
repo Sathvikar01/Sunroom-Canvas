@@ -1398,7 +1398,6 @@ display: flex !important;
     max-width: 180px;
     white-space: normal;
   }
-}
 
 [hidden] {
   display: none !important;
@@ -1872,6 +1871,7 @@ body.view-canvas .tool-button {
 .overlay-stack {
   position: fixed;
   inset: 0;
+  margin: 0;
   z-index: 80;
   display: flex;
   align-items: center;
@@ -1887,6 +1887,8 @@ body.view-canvas .tool-button {
 
 .modal {
   width: min(100%, 800px);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
   border-radius: 32px;
   background: rgba(255, 255, 255, 0.95);
   box-shadow: 0 24px 70px rgba(133, 78, 9, 0.18);
